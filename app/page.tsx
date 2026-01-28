@@ -1,100 +1,339 @@
-export default function HomePage() {
+'use client';
+
+import Link from 'next/link';
+import Image from 'next/image';
+import { useState, useEffect, useRef } from 'react';
+import { FaChevronLeft, FaChevronRight, FaArrowDown } from 'react-icons/fa';
+
+// Components
+import CarsSection from './components/CarsSection';
+import AboutSection from './components/AboutSection';
+
+// Reveal Animation Component
+function RevealSection({ children, className = "" }: { children: React.ReactNode, className?: string }) {
+  const [isVisible, setIsVisible] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setIsVisible(true);
+          observer.unobserve(entry.target);
+        }
+      },
+      {
+        threshold: 0.15, // Trigger when 15% of the element is visible
+      }
+    );
+
+    if (ref.current) {
+      observer.observe(ref.current);
+    }
+
+    return () => {
+      if (ref.current) {
+        observer.unobserve(ref.current);
+      }
+    };
+  }, []);
+
   return (
-    <div>
-      {/* Hero Section */}
-      <section className="bg-primary text-primary-foreground py-24 relative overflow-hidden">
-        <div className="absolute inset-0 z-0 opacity-20">
-          <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-white blur-3xl"></div>
-          <div className="absolute top-1/2 left-0 w-64 h-64 rounded-full bg-white blur-2xl"></div>
+    <div
+      ref={ref}
+      className={`section-hidden ${isVisible ? 'section-visible' : ''} ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+export default function HomePage() {
+  const [currentTestimonial, setCurrentTestimonial] = useState(0);
+
+  const testimonials = [
+    {
+      name: "Bernard Diaz",
+      quote: "The owner is very easy to deal with, very professional and responds very quickly to my queries. Very affordable prices for a car rental, especially the unit I rented, it was in very good condition, interior smells good neat and very tidy, ac was so cold and the best of all, gas consumption was very low! So far the best car rental service in cebu that I have done businesses with! Will surely rent again!"
+    },
+    {
+      name: "Sarah Jenkins",
+      quote: "Absolutely fantastic experience! The booking process was smooth, and the car was spotless. I highly recommend Queen Car Rental for anyone visiting Cebu."
+    },
+    {
+      name: "Mark Thompson",
+      quote: "Reliable, affordable, and excellent customer service. The team went above and beyond to accommodate our schedule. We had zero issues during our entire trip."
+    }
+  ];
+
+
+  const handleNext = () => {
+    setCurrentTestimonial((prev) => (prev + 1) % testimonials.length);
+  };
+
+  const handlePrev = () => {
+    setCurrentTestimonial((prev) => (prev - 1 + testimonials.length) % testimonials.length);
+  };
+
+  return (
+    // Main Container
+    <div className="bg-background text-foreground">
+
+      {/* 1. Hero Section - No Reveal (Always Visible initially, or different animation) */}
+      <section id="hero" className="h-screen w-full relative flex items-center justify-center snap-start bg-stone-900 border-b border-white/5">
+
+        {/* Background */}
+        <div className="absolute inset-0 z-0">
+          <div className="absolute inset-0 bg-gradient-to-r from-black/80 to-transparent z-10" />
+          <div className="absolute inset-0 opacity-40 bg-[url('https://images.unsplash.com/photo-1485291571150-772bcfc10da5?q=80&w=2000&auto=format&fit=crop')] bg-cover bg-center" />
         </div>
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="text-center max-w-3xl mx-auto">
-            <h1 className="text-4xl md:text-6xl font-bold mb-6 tracking-tight text-primary-foreground">
-              Find Your Perfect Ride
+        {/* Hero Content */}
+        <RevealSection className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-20 w-full pt-16">
+          <div className="max-w-3xl">
+            <h2 className="text-white text-lg md:text-xl font-medium mb-2 tracking-wide">Queen Car Rental</h2>
+            <h1 className="text-5xl md:text-7xl font-extrabold text-white leading-tight mb-6 mt-2">
+              UNLOCK YOUR <br />
+              TRAVEL EXPERIENCE
             </h1>
-            <p className="text-xl md:text-2xl mb-10 text-primary-foreground/90 leading-relaxed">
-              Premium car rental service in Cebu. Book online in minutes.
+            <p className="text-gray-300 text-sm md:text-base max-w-xl mb-10 leading-relaxed">
+              Book your next car rental with Queen Car Rental. Experience the freedom of the open road with our reliable and affordable vehicles.
             </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <a
-                href="/cars"
-                className="px-8 py-4 bg-white text-primary rounded-full font-semibold hover:bg-gray-100 transition-all shadow-lg hover:shadow-xl hover:-translate-y-1"
-              >
-                Browse Cars
-              </a>
-              <a
-                href="/about"
-                className="px-8 py-4 bg-transparent border-2 border-primary-foreground/30 text-primary-foreground rounded-full font-semibold hover:bg-primary-foreground/10 transition-all"
-              >
-                Learn More
-              </a>
-            </div>
+            <Link
+              href="#booking"
+              className="inline-block bg-primary text-white px-10 py-4 font-bold text-sm uppercase tracking-wider hover:bg-red-800 transition-colors shadow-lg rounded-lg"
+            >
+              Book Now
+            </Link>
           </div>
+        </RevealSection>
+
+        {/* Scroll Down Indicator */}
+        <div className="absolute bottom-10 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center animate-bounce text-white/80">
+          <span className="text-xs font-medium uppercase tracking-widest mb-2">Scroll Down</span>
+          <FaArrowDown className="w-5 h-5" />
         </div>
       </section>
 
-      {/* Features Section */}
-      <section className="py-24 bg-card">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="text-3xl font-bold text-center mb-16 text-foreground tracking-tight">
-            Why Choose VEHIX?
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="bg-background p-8 rounded-2xl border border-border/50 hover:border-border transition-colors group">
-              <div className="w-14 h-14 bg-primary/10 rounded-xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                <svg className="w-6 h-6 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              </div>
-              <h3 className="text-xl font-semibold mb-3 text-foreground">Easy Booking</h3>
-              <p className="text-foreground/70 leading-relaxed">
-                Book your vehicle online in just a few clicks. Simple, fast, and secure.
+
+      {/* 2. Home Context - Booking Steps */}
+      <div id="booking" className="snap-start min-h-screen bg-white flex flex-col justify-center">
+        {/* Booking Steps Section */}
+        <section className="py-10 bg-white relative w-full">
+          <RevealSection className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="text-center mb-20">
+              <h2 className="text-4xl font-bold text-gray-900 mb-6">Quick & Easy Car Booking</h2>
+              <p className="text-gray-500 max-w-2xl mx-auto text-sm">
+                Book your next car rental with Queen Car Rental. Experience the freedom of the open road with our reliable and affordable vehicles.
               </p>
             </div>
 
-            <div className="bg-background p-8 rounded-2xl border border-border/50 hover:border-border transition-colors group">
-              <div className="w-14 h-14 bg-primary/10 rounded-xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                <svg className="w-6 h-6 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+              {/* Step 1 */}
+              <div className="bg-gray-50 rounded-3xl p-8 hover:bg-white hover:shadow-xl transition-all duration-300 group border border-transparent hover:border-gray-100 relative overflow-hidden text-center md:text-left">
+                <div className="absolute -right-4 -top-4 text-9xl font-bold text-gray-200/50 group-hover:text-red-50/50 transition-colors pointer-events-none select-none">1</div>
+                <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mb-6 shadow-sm group-hover:scale-110 transition-transform duration-300 relative z-10 mx-auto md:mx-0">
+                  <div className="relative w-10 h-10">
+                    <Image
+                      src="/icons/SearchCar.png"
+                      alt="Search Car"
+                      fill
+                      className="object-contain group-hover:text-primary transition-colors"
+                    />
+                  </div>
+                </div>
+                <h3 className="text-xl font-bold text-gray-900 mb-3 relative z-10">Search for a Car</h3>
+                <p className="text-sm text-gray-500 leading-relaxed relative z-10">
+                  Enter your rental dates and preferences to find available cars.
+                </p>
               </div>
-              <h3 className="text-xl font-semibold mb-3 text-foreground">Best Prices</h3>
-              <p className="text-foreground/70 leading-relaxed">
-                Competitive rates with no hidden fees. Transparent pricing you can trust.
-              </p>
+
+              {/* Step 2 */}
+              <div className="bg-gray-50 rounded-3xl p-8 hover:bg-white hover:shadow-xl transition-all duration-300 group border border-transparent hover:border-gray-100 relative overflow-hidden text-center md:text-left">
+                <div className="absolute -right-4 -top-4 text-9xl font-bold text-gray-200/50 group-hover:text-red-50/50 transition-colors pointer-events-none select-none">2</div>
+                <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mb-6 shadow-sm group-hover:scale-100 transition-transform duration-300 relative z-10 mx-auto md:mx-0">
+                  <div className="relative w-10 h-10">
+                    <Image
+                      src="/icons/ChooseRide.png"
+                      alt="Search Car"
+                      fill
+                      className="object-contain group-hover:text-primary transition-colors"
+                    />
+                  </div>
+                </div>
+                <h3 className="text-xl font-bold text-gray-900 mb-3 relative z-10">Choose Your Ride</h3>
+                <p className="text-sm text-gray-500 leading-relaxed relative z-10">
+                  Browse through available cars and pick the one that suits your needs.
+                </p>
+              </div>
+
+              {/* Step 3 */}
+              <div className="bg-gray-50 rounded-3xl p-8 hover:bg-white hover:shadow-xl transition-all duration-300 group border border-transparent hover:border-gray-100 relative overflow-hidden text-center md:text-left">
+                <div className="absolute -right-4 -top-4 text-9xl font-bold text-gray-200/50 group-hover:text-red-50/50 transition-colors pointer-events-none select-none">3</div>
+                <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mb-6 shadow-sm group-hover:scale-110 transition-transform duration-300 relative z-10 mx-auto md:mx-0">
+                  <div className="relative w-10 h-10">
+                    <Image
+                      src="/icons/ConfirmBook.png"
+                      alt="Search Car"
+                      fill
+                      className="object-contain group-hover:text-primary transition-colors"
+                    />
+                  </div>
+                </div>
+                <h3 className="text-xl font-bold text-gray-900 mb-3 relative z-10">Confirm Booking</h3>
+                <p className="text-sm text-gray-500 leading-relaxed relative z-10">
+                  Select date, view rental terms and confirm your booking.
+                </p>
+              </div>
+
+              {/* Step 4 */}
+              <div className="bg-gray-50 rounded-3xl p-8 hover:bg-white hover:shadow-xl transition-all duration-300 group border border-transparent hover:border-gray-100 relative overflow-hidden text-center md:text-left">
+                <div className="absolute -right-4 -top-4 text-9xl font-bold text-gray-200/50 group-hover:text-red-50/50 transition-colors pointer-events-none select-none">4</div>
+                <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mb-6 shadow-sm group-hover:scale-110 transition-transform duration-300 relative z-10 mx-auto md:mx-0">
+                  <div className="relative w-10 h-10">
+                    <Image
+                      src="/icons/PickupDrive.png"
+                      alt="Search Car"
+                      fill
+                      className="object-contain group-hover:text-primary transition-colors"
+                    />
+                  </div>
+                </div>
+                <h3 className="text-xl font-bold text-gray-900 mb-3 relative z-10">Pick Up and Drive</h3>
+                <p className="text-sm text-gray-500 leading-relaxed relative z-10">
+                  Pick up your car at the designated location and enjoy your tour.
+                </p>
+              </div>
+            </div>
+          </RevealSection>
+        </section>
+      </div>
+
+      {/* 3. Browse Car Page Context */}
+      <div id="cars" className="snap-start min-h-screen">
+        <RevealSection className="w-full">
+          <CarsSection />
+        </RevealSection>
+      </div>
+
+      {/* 4. About Us Page Context */}
+      <div id="about" className="snap-start min-h-screen">
+        <RevealSection className="w-full">
+          <AboutSection />
+        </RevealSection>
+      </div>
+
+      {/* 5. Testimonials Section */}
+      <div id="testimonials" className="snap-start min-h-screen flex items-center justify-center bg-[#FFF9C4]">
+        <section className="py-24 w-full">
+          <RevealSection className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid md:grid-cols-2 gap-16 items-center">
+
+              {/* Left Column */}
+              <div className="relative">
+                <h2 className="text-5xl font-bold text-slate-900 leading-tight mb-8">
+                  What Our Customers Say <br />
+                  About Us
+                </h2>
+                <p className="text-slate-700 mb-8 max-w-md">
+                  Discover how our clients enjoyed smooth rides and excellent service with Queen Rent A Car.
+                </p>
+
+                {/* Navigation Buttons */}
+                <div className="flex gap-4 mt-8">
+                  <button
+                    onClick={handlePrev}
+                    className="p-3 rounded-full border border-slate-300 hover:bg-white hover:shadow-md transition-all group"
+                  >
+                    <FaChevronLeft className="w-5 h-5 text-slate-600 group-hover:text-primary transition-colors" />
+                  </button>
+                  <button
+                    onClick={handleNext}
+                    className="p-3 rounded-full border border-slate-300 hover:bg-white hover:shadow-md transition-all group"
+                  >
+                    <FaChevronRight className="w-5 h-5 text-slate-600 group-hover:text-primary transition-colors" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Right Column - Card */}
+              <div className="bg-white p-10 rounded-2xl shadow-xl relative min-h-[300px] flex flex-col justify-center">
+                <div className="text-6xl text-gray-200 font-serif absolute -top-4 left-8">
+                  &ldquo;
+                </div>
+
+                <div key={currentTestimonial} className="relative z-10 animate-fade-in-up">
+                  <p className="text-gray-600 leading-relaxed text-lg italic mb-8">
+                    "{testimonials[currentTestimonial].quote}"
+                  </p>
+
+                  <div className="border-t border-gray-100 pt-6">
+                    <h4 className="font-bold text-xl text-gray-900">{testimonials[currentTestimonial].name}</h4>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </RevealSection>
+        </section>
+      </div>
+
+      {/* 6. CTA / Contact */}
+      <div id="contact" className="snap-start min-h-screen bg-zinc-50 flex items-center justify-center">
+        <section className="w-full">
+          <RevealSection className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-24">
+            <div className="text-center mb-10">
+              <h2 className="text-4xl font-bold text-red-700 mb-2">Contact Us</h2>
+              <p className="text-gray-600 text-sm font-medium">We would love to hear from you!</p>
+              <p className="text-gray-500 text-xs">Send us a message and we'll contact you back.</p>
             </div>
 
-            <div className="bg-background p-8 rounded-2xl border border-border/50 hover:border-border transition-colors group">
-              <div className="w-14 h-14 bg-primary/10 rounded-xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                <svg className="w-6 h-6 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-                </svg>
+            <form className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <input
+                  type="text"
+                  placeholder="First Name"
+                  className="w-full bg-gray-200 border-none px-4 py-3 rounded text-sm placeholder:text-gray-500 focus:ring-2 focus:ring-primary outline-none"
+                />
+                <input
+                  type="text"
+                  placeholder="Last Name"
+                  className="w-full bg-gray-200 border-none px-4 py-3 rounded text-sm placeholder:text-gray-500 focus:ring-2 focus:ring-primary outline-none"
+                />
               </div>
-              <h3 className="text-xl font-semibold mb-3 text-foreground">Premium Fleet</h3>
-              <p className="text-foreground/70 leading-relaxed">
-                Well-maintained vehicles from economy to luxury. Find the perfect car for your needs.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
 
-      {/* CTA Section */}
-      <section className="py-24 bg-background">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl font-bold mb-6 text-foreground tracking-tight">Ready to Start Your Journey?</h2>
-          <p className="text-xl text-foreground/70 mb-10 max-w-2xl mx-auto">
-            Browse our fleet and book your perfect vehicle today.
-          </p>
-          <a
-            href="/cars"
-            className="inline-block px-8 py-4 bg-primary text-primary-foreground rounded-full font-semibold hover:bg-primary/90 transition-all shadow-lg hover:shadow-xl hover:-translate-y-1"
-          >
-            View All Cars
-          </a>
-        </div>
-      </section>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <input
+                  type="email"
+                  placeholder="Email Address"
+                  className="w-full bg-gray-200 border-none px-4 py-3 rounded text-sm placeholder:text-gray-500 focus:ring-2 focus:ring-primary outline-none"
+                />
+                <input
+                  type="tel"
+                  placeholder="+63 9XX XXX XXXX"
+                  className="w-full bg-gray-200 border-none px-4 py-3 rounded text-sm placeholder:text-gray-500 focus:ring-2 focus:ring-primary outline-none"
+                />
+              </div>
+
+              <textarea
+                placeholder="Message"
+                rows={6}
+                className="w-full bg-gray-200 border-none px-4 py-3 rounded text-sm placeholder:text-gray-500 focus:ring-2 focus:ring-primary outline-none resize-none"
+              ></textarea>
+
+              <div className="flex justify-center mt-8">
+                <button
+                  type="submit"
+                  className="bg-primary text-white px-16 py-3 font-bold text-sm uppercase tracking-wider rounded shadow-md hover:bg-red-800 transition-colors"
+                >
+                  Send
+                </button>
+              </div>
+            </form>
+          </RevealSection>
+        </section>
+      </div>
+
     </div>
   );
 }

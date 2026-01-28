@@ -11,7 +11,7 @@ export default function Footer() {
                     {/* Company Info */}
                     <div className="col-span-1 md:col-span-2">
                         <div className="flex items-center space-x-3 mb-6">
-                            <div className="relative h-10 w-32">
+                            <div className="relative h-20 w-48">
                                 <Image
                                     src="/images/Vehix_Logo_white.png"
                                     alt="VEHIX"
@@ -21,8 +21,7 @@ export default function Footer() {
                             </div>
                         </div>
                         <p className="text-white mb-6 max-w-md leading-relaxed">
-                            Premium car rental booking and fleet management system for Queen Rent A Car Cebu.
-                            Your journey starts here.
+                            Car rental booking system for Queen Rent A Car Cebu.
                         </p>
                         <div className="flex space-x-4">
                             <a href="#" className="text-white hover:text-gray-200 transition-colors" aria-label="Facebook">
@@ -80,7 +79,7 @@ export default function Footer() {
                 </div>
 
                 {/* Bottom Bar */}
-                <div className="border-t border-white/10 mt-8 pt-8 text-center text-white text-sm">
+                <div className="border-t border-white/10 mt-4 pt-4 text-center text-white text-sm">
                     <p>&copy; {currentYear} VEHIX - Queen Rent A Car Cebu. All rights reserved.</p>
                 </div>
             </div>

@@ -2,13 +2,67 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 
 export default function Navbar() {
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+    const [isScrolled, setIsScrolled] = useState(false);
+    const [activeSection, setActiveSection] = useState('home');
+    const pathname = usePathname();
+    const isHome = pathname === '/';
+
+    useEffect(() => {
+        const handleScroll = () => {
+            setIsScrolled(window.scrollY > 20);
+        };
+
+        // Scroll Spy Logic
+        const observer = new IntersectionObserver(
+            (entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        setActiveSection(entry.target.id);
+                    }
+                });
+            },
+            {
+                threshold: [0, 0.25, 0.5, 0.75, 1], // Multiple thresholds
+                rootMargin: "-40% 0px -40% 0px" // Trigger when element is in the middle 20% of screen
+            }
+        );
+
+        // Sections to observe
+        const sections = document.querySelectorAll('div[id], section[id]');
+        sections.forEach((section) => observer.observe(section));
+
+        // Initial check
+        handleScroll();
+
+        window.addEventListener('scroll', handleScroll);
+        return () => {
+            window.removeEventListener('scroll', handleScroll);
+            sections.forEach((section) => observer.unobserve(section));
+        };
+    }, [pathname]); // Re-run if path changes
+
+    // Positioning: Fixed on Home (overlay), Sticky otherwise
+    const positionClass = isHome ? "fixed top-0 left-0 right-0" : "sticky top-0";
+
+    // Appearance: Transparent on Home (unscrolled), Solid Primary otherwise
+    const appearanceClass = isHome && !isScrolled
+        ? "bg-transparent border-transparent"
+        : "bg-primary backdrop-blur-md shadow-sm border-white/10";
+
+    const navItems = [
+        { name: 'Home', href: '/#hero', id: 'hero' },
+        { name: 'Browse Cars', href: '/#cars', id: 'cars' },
+        { name: 'About Us', href: '/#about', id: 'about' },
+        { name: 'Contact', href: '/#contact', id: 'contact' },
+    ];
 
     return (
-        <nav className="bg-primary backdrop-blur-md shadow-sm sticky top-0 z-50 border-b border-white/10">
+        <nav className={`${positionClass} ${appearanceClass} z-50 border-b transition-all duration-300`}>
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex justify-between items-center h-20">
                     {/* Logo */}
@@ -26,15 +80,26 @@ export default function Navbar() {
 
                     {/* Desktop Navigation */}
                     <div className="hidden md:flex items-center space-x-8">
-                        <Link href="/" className="text-white hover:text-gray-200 font-medium transition-colors">
-                            Home
-                        </Link>
-                        <Link href="/cars" className="text-white hover:text-gray-200 font-medium transition-colors">
-                            Browse Cars
-                        </Link>
-                        <Link href="/about" className="text-white hover:text-gray-200 font-medium transition-colors">
-                            About Us
-                        </Link>
+                        {navItems.map((item) => {
+                            const isActive = isHome ? activeSection === item.id : pathname === item.href;
+
+                            return (
+                                <Link
+                                    key={item.href}
+                                    href={isHome ? item.href : item.href.replace('/#', '/')} // Use hash on home, route otherwise
+                                    className={`font-medium transition-all duration-300 relative py-2 
+                                        ${isActive ? 'text-white' : 'text-white/70 hover:text-white'}
+                                    `}
+                                >
+                                    {item.name}
+                                    {/* Underline Indicator */}
+                                    <span className={`absolute bottom-0 left-0 w-full h-0.5 bg-secondary transform transition-transform duration-300 origin-left 
+                                        ${isActive ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'}
+                                    `} />
+                                </Link>
+                            );
+                        })}
+
                         <div className="flex items-center space-x-3">
                             <Link
                                 href="/login"
@@ -77,29 +142,20 @@ export default function Navbar() {
 
                 {/* Mobile Menu */}
                 {isMobileMenuOpen && (
-                    <div className="md:hidden pb-4 border-t border-white/10 mt-2 pt-4">
+                    <div className="md:hidden pb-4 border-t border-white/10 mt-2 pt-4 bg-primary rounded-b-xl">
                         <div className="flex flex-col space-y-3">
-                            <Link
-                                href="/"
-                                className="px-3 py-2 text-white hover:bg-white/10 rounded-lg font-medium transition-colors"
-                                onClick={() => setIsMobileMenuOpen(false)}
-                            >
-                                Home
-                            </Link>
-                            <Link
-                                href="/cars"
-                                className="px-3 py-2 text-white hover:bg-white/10 rounded-lg font-medium transition-colors"
-                                onClick={() => setIsMobileMenuOpen(false)}
-                            >
-                                Browse Cars
-                            </Link>
-                            <Link
-                                href="/about"
-                                className="px-3 py-2 text-white hover:bg-white/10 rounded-lg font-medium transition-colors"
-                                onClick={() => setIsMobileMenuOpen(false)}
-                            >
-                                About Us
-                            </Link>
+                            {navItems.map((item) => (
+                                <Link
+                                    key={item.href}
+                                    href={item.href}
+                                    className={`px-3 py-2 rounded-lg font-medium transition-colors border-l-4 
+                                        ${activeSection === item.id ? 'bg-white/10 border-secondary text-white' : 'border-transparent text-white/80 hover:bg-white/5'}
+                                    `}
+                                    onClick={() => setIsMobileMenuOpen(false)}
+                                >
+                                    {item.name}
+                                </Link>
+                            ))}
                             <div className="flex flex-col space-y-2 pt-3 border-t border-white/10">
                                 <Link
                                     href="/login"

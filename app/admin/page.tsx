@@ -7,15 +7,27 @@ export const metadata: Metadata = {
 
 export default function AdminDashboardPage() {
     return (
-        <div className="min-h-screen bg-gray-50 py-8">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <h1 className="text-3xl font-bold text-gray-900 mb-8">Admin Dashboard</h1>
-
-                <div className="bg-white rounded-xl shadow-md p-8">
-                    <p className="text-gray-600 text-center py-12">
-                        Admin dashboard interface will be implemented here
-                    </p>
-                </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            {/* Stats Cards Placeholders */}
+            <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 p-6">
+                <h3 className="text-gray-500 text-sm font-medium">Total Bookings</h3>
+                <p className="text-3xl font-bold text-gray-900 mt-2">1,234</p>
+                <span className="text-green-500 text-sm font-medium mt-2 inline-block">↑ 12% from last month</span>
+            </div>
+            <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 p-6">
+                <h3 className="text-gray-500 text-sm font-medium">Active Fleet</h3>
+                <p className="text-3xl font-bold text-gray-900 mt-2">45</p>
+                <span className="text-gray-500 text-sm font-medium mt-2 inline-block">85% utilization</span>
+            </div>
+            <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 p-6">
+                <h3 className="text-gray-500 text-sm font-medium">Revenue</h3>
+                <p className="text-3xl font-bold text-gray-900 mt-2">₱850k</p>
+                <span className="text-green-500 text-sm font-medium mt-2 inline-block">↑ 8% from last month</span>
+            </div>
+            <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 p-6">
+                <h3 className="text-gray-500 text-sm font-medium">Pending Requests</h3>
+                <p className="text-3xl font-bold text-gray-900 mt-2">12</p>
+                <span className="text-orange-500 text-sm font-medium mt-2 inline-block">Requires attention</span>
             </div>
         </div>
     );
