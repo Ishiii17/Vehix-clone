@@ -8,7 +8,7 @@ export default function AdminHeader() {
 
     // Deduce title from pathname
     const getPageTitle = (path: string) => {
-        if (path === '/admin') return 'Dashboard';
+        if (path === '/dashboard') return 'Dashboard';
         const segment = path.split('/')[2];
         if (!segment) return 'Dashboard';
         return segment.charAt(0).toUpperCase() + segment.slice(1);

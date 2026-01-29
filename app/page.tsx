@@ -6,8 +6,8 @@ import { useState, useEffect, useRef } from 'react';
 import { FaChevronLeft, FaChevronRight, FaArrowDown } from 'react-icons/fa';
 
 // Components
-import CarsSection from './components/CarsSection';
-import AboutSection from './components/AboutSection';
+import CarsSection from './components/public/CarsSection';
+import AboutSection from './components/public/AboutSection';
 
 // Reveal Animation Component
 function RevealSection({ children, className = "" }: { children: React.ReactNode, className?: string }) {

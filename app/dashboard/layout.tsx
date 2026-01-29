@@ -1,6 +1,5 @@
-import AdminSidebar from '../components/admin/AdminSidebar';
-import AdminHeader from '../components/admin/AdminHeader';
-
+import Header from '../components/dashboard/Header';
+import Sidebar from '../components/dashboard/Sidebar';
 export default function AdminLayout({
     children,
 }: {
@@ -9,12 +8,12 @@ export default function AdminLayout({
     return (
         <div className="min-h-screen bg-gray-50 flex font-sans">
             {/* Sidebar */}
-            <AdminSidebar />
+            <Sidebar />
 
             {/* Main Content Wrapper */}
             <div className="flex-1 lg:ml-56 flex flex-col min-h-screen transition-all duration-300">
                 {/* Header */}
-                <AdminHeader />
+                <Header />
 
                 {/* Page Content */}
                 <main className="flex-1 p-8 overflow-y-auto">

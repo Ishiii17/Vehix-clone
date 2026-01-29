@@ -81,12 +81,12 @@ export default function Navbar() {
                     {/* Desktop Navigation */}
                     <div className="hidden md:flex items-center space-x-8">
                         {navItems.map((item) => {
-                            const isActive = isHome ? activeSection === item.id : pathname === item.href;
+                            const isActive = isHome && activeSection === item.id;
 
                             return (
                                 <Link
                                     key={item.href}
-                                    href={isHome ? item.href : item.href.replace('/#', '/')} // Use hash on home, route otherwise
+                                    href={item.href}
                                     className={`font-medium transition-all duration-300 relative py-2 
                                         ${isActive ? 'text-white' : 'text-white/70 hover:text-white'}
                                     `}
@@ -108,7 +108,7 @@ export default function Navbar() {
                                 Log In
                             </Link>
                             <Link
-                                href="/register"
+                                href="/signUp"
                                 className="px-6 py-2.5 bg-white text-primary rounded-full hover:bg-gray-100 hover:scale-105 font-medium transition-all shadow-md"
                             >
                                 Sign Up
@@ -165,7 +165,7 @@ export default function Navbar() {
                                     Log In
                                 </Link>
                                 <Link
-                                    href="/register"
+                                    href="/signUp"
                                     className="px-3 py-2 text-center bg-white text-primary rounded-lg hover:bg-gray-100 font-medium transition-colors"
                                     onClick={() => setIsMobileMenuOpen(false)}
                                 >

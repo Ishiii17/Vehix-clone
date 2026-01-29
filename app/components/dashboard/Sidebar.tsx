@@ -16,14 +16,14 @@ import {
 } from 'react-icons/fa';
 
 const menuItems = [
-    { name: 'Dashboard', icon: FaThLarge, href: '/admin' },
-    { name: 'Bookings', icon: FaCalendarCheck, href: '/admin/bookings' },
-    { name: 'Calendar', icon: FaCalendarAlt, href: '/admin/calendar' },
-    { name: 'Analytics', icon: FaChartPie, href: '/admin/analytics' },
-    { name: 'Fleet', icon: FaCar, href: '/admin/fleet' },
-    { name: 'Users', icon: FaUsers, href: '/admin/users' },
-    { name: 'Vouchers', icon: FaTicketAlt, href: '/admin/vouchers' },
-    { name: 'Settings', icon: FaCog, href: '/admin/settings' },
+    { name: 'Dashboard', icon: FaThLarge, href: '/dashboard' },
+    { name: 'Bookings', icon: FaCalendarCheck, href: '/dashboard/bookings' },
+    { name: 'Calendar', icon: FaCalendarAlt, href: '/dashboard/calendar' },
+    { name: 'Analytics', icon: FaChartPie, href: '/dashboard/analytics' },
+    { name: 'Fleet', icon: FaCar, href: '/dashboard/fleet' },
+    { name: 'Users', icon: FaUsers, href: '/dashboard/users' },
+    { name: 'Vouchers', icon: FaTicketAlt, href: '/dashboard/vouchers' },
+    { name: 'Settings', icon: FaCog, href: '/dashboard/settings' },
 ];
 
 export default function AdminSidebar() {

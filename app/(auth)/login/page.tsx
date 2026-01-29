@@ -1,25 +1,157 @@
-import type { Metadata } from 'next';
+'use client';
 
-export const metadata: Metadata = {
-    title: 'Login - VEHIX',
-    description: 'Login to your VEHIX account',
-};
+import Link from 'next/link';
+import { useState } from 'react';
+import { Cormorant_Garamond } from 'next/font/google';
+import { Eye, EyeOff } from 'lucide-react';
+
+const cormorant = Cormorant_Garamond({
+  subsets: ['latin'],
+  weight: ['600', '700'],
+  display: 'swap',
+});
 
 export default function LoginPage() {
-    return (
-        <div className="min-h-screen bg-gray-50 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-            <div className="max-w-md w-full bg-white rounded-xl shadow-lg p-8">
-                <div className="text-center mb-8">
-                    <h1 className="text-3xl font-bold text-gray-900">Welcome Back</h1>
-                    <p className="text-gray-600 mt-2">Sign in to your VEHIX account</p>
+  const [showPassword, setShowPassword] = useState(false);
+
+  return (
+    <div className="min-h-screen flex flex-col bg-linear-to-b from-gray-50 to-white">
+      <main className="flex items-center justify-center px-4 py-12 sm:py-16 relative min-h-screen">
+        {/* Decorative central curve - hidden on mobile */}
+        <div className="absolute left-1/2 top-0 bottom-0 -translate-x-1/2 hidden md:block pointer-events-none z-0">
+          <svg
+            width="250"
+            height="850"
+            viewBox="0 0 100 800"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            className="h-full w-auto text-gray-200"
+            preserveAspectRatio="none"
+            style={{ overflow: 'visible' }}
+          >
+            <path
+              d="M50 0 C50 0 80 200 50 400 C20 600 50 800 50 800"
+              stroke="currentColor"
+              strokeWidth="2"
+              vectorEffect="non-scaling-stroke"
+              fill="none"
+            />
+          </svg>
+        </div>
+
+        <div className="w-full max-w-[1600px] mx-auto grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-32 px-4 md:px-12 relative z-10">
+
+          {/* Left visual / brand panel */}
+          <div className="hidden md:flex h-full items-center justify-center">
+            <div className="w-full h-[260px] lg:h-[340px] flex flex-col items-center justify-center">
+              <span
+                className={`${cormorant.className} text-6xl sm:text-7xl lg:text-9xl text-[#962323] font-semibold leading-none`}
+              >
+                Vehix
+              </span>
+              <span className={`${cormorant.className} text-xl sm:text-2xl text-[#962323] m-0 pl-66`}>
+                by Queens
+              </span>
+            </div>
+          </div>
+
+          {/* Right form card */}
+          <div className="w-full flex justify-center items-center">
+            <div
+              className="w-full max-w-md bg-white rounded-2xl shadow-md border border-gray-100 px-6 py-8 sm:px-8 sm:py-9"
+              style={{ fontFamily: '"SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}
+            >
+              <div className="mb-6 text-center">
+                <h2 className="text-4xl font-bold text-gray-900">Welcome back!</h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Sign in to continue with Queen Rent a Car.
+                </p>
+              </div>
+
+              <form className="space-y-4">
+                <div>
+                  <label
+                    className="block text-sm font-medium text-gray-700 mb-1.5 tracking-wide"
+                    htmlFor="email"
+                  >
+                    Email address
+                  </label>
+                  <input
+                    id="email"
+                    type="email"
+                    className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm text-gray-700 placeholder-gray-500 shadow-sm focus:border-black focus:ring-1 focus:ring-black/40 outline-none transition-colors"
+                    placeholder="you@example.com"
+                  />
                 </div>
 
-                <div className="space-y-4">
-                    <p className="text-center text-gray-500 py-8">
-                        Login form will be implemented here
-                    </p>
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label
+                      className="block text-sm font-medium text-gray-700 tracking-wide"
+                      htmlFor="password"
+                    >
+                      Password
+                    </label>
+                    <button
+                      type="button"
+                      className="text-xs font-medium text-black hover:underline cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <input
+                      id="password"
+                      type={showPassword ? 'text' : 'password'}
+                      className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm text-gray-700 placeholder-gray-500 shadow-sm focus:border-black focus:ring-1 focus:ring-black/40 outline-none transition-colors"
+                      placeholder="••••••••"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none cursor-pointer"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
                 </div>
+
+                <div className="flex items-center justify-between text-xs text-gray-600">
+                  <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      className="h-3.5 w-3.5 rounded border-gray-300 text-[#962323] focus:ring-[#962323]"
+                    />
+                    <span>Keep me signed in</span>
+                  </label>
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full mt-2 rounded-full bg-[#2C2C2C] py-2.75 text-sm font-semibold text-white shadow-sm hover:bg-[#2C2C2C]/80 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#962323] cursor-pointer"
+                >
+                  Sign in
+                </button>
+              </form>
+              <p className="mt-6 text-xs text-gray-500 text-center">
+                Don't have an account?{' '}
+                <Link
+                  href="/signUp"
+                  className="text-black font-semibold hover:underline"
+                >
+                  Sign up
+                </Link>
+              </p>
             </div>
+          </div>
         </div>
-    );
+      </main>
+
+    
+    </div>
+  );
 }
