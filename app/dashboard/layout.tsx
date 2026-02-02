@@ -11,7 +11,7 @@ export default function AdminLayout({
             <Sidebar />
 
             {/* Main Content Wrapper */}
-            <div className="flex-1 lg:ml-56 flex flex-col min-h-screen transition-all duration-300">
+            <div className="flex-1 lg:ml-20 flex flex-col min-h-screen transition-all duration-300">
                 {/* Header */}
                 <Header />
 
