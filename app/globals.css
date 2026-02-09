@@ -11,7 +11,7 @@ html {
   /* Dark Red */
   --primary-foreground: #ffffff;
 
-  --secondary: #FDFD96;
+  --secondary: #fdfd96;
   /* Light Yellow */
   --secondary-foreground: #1a1a1a;
 
@@ -84,5 +84,33 @@ html {
   .section-visible {
     opacity: 1;
     transform: translateY(0);
+  }
+
+  /* Custom Scrollbar Styles */
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: #f3f4f6;
+    border-radius: 10px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: #9ca3af;
+    border-radius: 10px;
+    transition: background 0.2s ease;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+    background: #6b7280;
+  }
+
+  /* Smooth scrolling for all containers */
+  .overflow-y-auto,
+  .overflow-x-auto {
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
   }
 }
