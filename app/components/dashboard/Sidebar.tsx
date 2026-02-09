@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
     FaThLarge,
     FaCalendarCheck,
@@ -15,21 +15,29 @@ import {
     FaCog,
     FaSignOutAlt
 } from 'react-icons/fa';
+import { useAuth } from '../../contexts/AuthContext';
 
 const menuItems = [
-    { name: 'Dashboard', icon: FaThLarge, href: '/dashboard' },
-    { name: 'Bookings', icon: FaCalendarCheck, href: '/dashboard/bookings' },
-    { name: 'Calendar', icon: FaCalendarAlt, href: '/dashboard/calendar' },
-    { name: 'Analytics', icon: FaChartPie, href: '/dashboard/analytics' },
-    { name: 'Fleet', icon: FaCar, href: '/dashboard/fleet' },
-    { name: 'Users', icon: FaUsers, href: '/dashboard/users' },
-    { name: 'Vouchers', icon: FaTicketAlt, href: '/dashboard/vouchers' },
-    { name: 'Settings', icon: FaCog, href: '/dashboard/settings' },
+    { name: 'Dashboard', icon: FaThLarge, href: '/dashboard', module: 'dashboard' },
+    { name: 'Bookings', icon: FaCalendarCheck, href: '/dashboard/bookings', module: 'bookings' },
+    { name: 'Calendar', icon: FaCalendarAlt, href: '/dashboard/calendar', module: 'calendar' },
+    { name: 'Analytics', icon: FaChartPie, href: '/dashboard/analytics', module: 'analytics' },
+    { name: 'Fleet', icon: FaCar, href: '/dashboard/fleet', module: 'fleet' },
+    { name: 'Users', icon: FaUsers, href: '/dashboard/users', module: 'users' },
+    { name: 'Vouchers', icon: FaTicketAlt, href: '/dashboard/vouchers', module: 'vouchers' },
+    { name: 'Settings', icon: FaCog, href: '/dashboard/settings', module: 'settings' },
 ];
 
 export default function AdminSidebar() {
     const pathname = usePathname();
     const [isExpanded, setIsExpanded] = useState(false);
+    const { user, hasAccess, logout } = useAuth();
+
+    // Filter menu items based on user permissions
+    const visibleMenuItems = useMemo(() => {
+        if (!user) return [];
+        return menuItems.filter(item => hasAccess(item.module));
+    }, [user, hasAccess]);
 
     return (
         <aside
@@ -54,7 +62,7 @@ export default function AdminSidebar() {
 
             {/* Navigation */}
             <nav className="flex-1 px-3 py-6 space-y-1 overflow-y-auto">
-                {menuItems.map((item) => {
+                {visibleMenuItems.map((item) => {
                     const isActive = pathname === item.href;
                     return (
                         <Link
@@ -80,6 +88,7 @@ export default function AdminSidebar() {
             {/* Logout Footer */}
             <div className="p-4 border-t border-white/10 shrink-0">
                 <button
+                    onClick={logout}
                     className={`flex items-center ${isExpanded ? 'space-x-3 px-4' : 'justify-center px-0'} py-3 w-full text-white/80 hover:text-white hover:bg-white/10 rounded-lg transition-all`}
                     title={!isExpanded ? 'Logout' : undefined}
                 >

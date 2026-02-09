@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import Navbar from './public/Navbar';
 import Footer from './public/Footer';
+import { AuthProvider } from '../contexts/AuthContext';
 
 export default function ClientLayoutWrapper({
     children
@@ -17,16 +18,18 @@ export default function ClientLayoutWrapper({
     const shouldShowGlobalNav = !isDashboard && !isCustomer;
 
     return (
-        <div className="flex flex-col min-h-screen">
-            {/* Only show public Navbar if not in dashboard or customer portal */}
-            {shouldShowGlobalNav && <Navbar />}
+        <AuthProvider>
+            <div className="flex flex-col min-h-screen">
+                {/* Only show public Navbar if not in dashboard or customer portal */}
+                {shouldShowGlobalNav && <Navbar />}
 
-            <main className="flex-grow">
-                {children}
-            </main>
+                <main className="flex-grow">
+                    {children}
+                </main>
 
-            {/* Only show public Footer if not in dashboard or customer portal */}
-            {shouldShowGlobalNav && <Footer />}
-        </div>
+                {/* Only show public Footer if not in dashboard or customer portal */}
+                {shouldShowGlobalNav && <Footer />}
+            </div>
+        </AuthProvider>
     );
 }
