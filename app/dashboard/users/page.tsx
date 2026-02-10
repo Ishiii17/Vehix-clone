@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import RoleGuard from '../../components/dashboard/RoleGuard';
-import { FaSearch, FaFilter, FaEye, FaEdit, FaPlus, FaTimes, FaSpinner, FaExclamationCircle, FaUserCircle } from 'react-icons/fa';
+import { FaSearch, FaFilter, FaEye, FaEdit, FaPlus, FaTimes, FaSpinner, FaExclamationCircle, FaUserCircle, FaKey, FaEyeSlash, FaCheckCircle } from 'react-icons/fa';
 
 // ─── TypeScript Interfaces ───────────────────────────────────────
 
@@ -43,6 +43,7 @@ const API_ENDPOINTS = {
     CREATE_USER: `${API_BASE_URL}/users`,
     UPDATE_USER: (id: string) => `${API_BASE_URL}/users/${id}`,
     DELETE_USER: (id: string) => `${API_BASE_URL}/users/${id}`,
+    RESET_PASSWORD: (id: string) => `${API_BASE_URL}/users/${id}/reset-password`,
 } as const;
 
 // ─── Sample Data (Fallback for Development) ──────────────────────
@@ -101,8 +102,13 @@ export default function UsersPage() {
     const [showAddModal, setShowAddModal] = useState(false);
     const [showEditModal, setShowEditModal] = useState(false);
     const [showViewModal, setShowViewModal] = useState(false);
+    const [showResetPasswordModal, setShowResetPasswordModal] = useState(false);
     const [selectedUser, setSelectedUser] = useState<User | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [newPassword, setNewPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     
     // Form State
     const [formData, setFormData] = useState<UserFormData>({
@@ -294,6 +300,74 @@ export default function UsersPage() {
         }
     };
 
+    const handleResetPassword = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!selectedUser) return;
+
+        // Validate passwords match
+        if (newPassword !== confirmPassword) {
+            setError('Passwords do not match');
+            return;
+        }
+
+        // Validate password requirements
+        if (!validatePassword(newPassword)) {
+            setError('Password does not meet all requirements');
+            return;
+        }
+
+        setIsSubmitting(true);
+        setError(null);
+
+        try {
+            const response = await fetch(API_ENDPOINTS.RESET_PASSWORD(selectedUser.id), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    // 'Authorization': `Bearer ${token}`,
+                },
+                credentials: 'include',
+                body: JSON.stringify({ newPassword }),
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            const result: ApiResponse<{ message: string }> = await response.json();
+
+            if (result.success) {
+                setShowResetPasswordModal(false);
+                setSelectedUser(null);
+                setNewPassword('');
+                setConfirmPassword('');
+                setShowPassword(false);
+                setShowConfirmPassword(false);
+                // Show success message (you could add a success toast here)
+                alert('Password reset successfully!');
+            } else {
+                throw new Error(result.error || 'Failed to reset password');
+            }
+        } catch (err) {
+            console.error('Error resetting password:', err);
+            setError('Failed to reset password. Please try again.');
+            
+            // Development fallback
+            if (process.env.NODE_ENV === 'development') {
+                console.log('Password reset (dev mode) for user:', selectedUser.id, 'New password:', newPassword);
+                setShowResetPasswordModal(false);
+                setSelectedUser(null);
+                setNewPassword('');
+                setConfirmPassword('');
+                setShowPassword(false);
+                setShowConfirmPassword(false);
+                alert('Password reset successfully! (Development mode)');
+            }
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
     // ─── Helper Functions ────────────────────────────────────────
 
     const resetForm = () => {
@@ -320,6 +394,36 @@ export default function UsersPage() {
     const openViewModal = (user: User) => {
         setSelectedUser(user);
         setShowViewModal(true);
+    };
+
+    const openResetPasswordModal = (user: User) => {
+        setSelectedUser(user);
+        setNewPassword('');
+        setConfirmPassword('');
+        setShowPassword(false);
+        setShowConfirmPassword(false);
+        setShowResetPasswordModal(true);
+    };
+
+    // Password validation helper
+    const validatePassword = (password: string) => {
+        const hasMinLength = password.length >= 8;
+        const hasUppercase = /[A-Z]/.test(password);
+        const hasLowercase = /[a-z]/.test(password);
+        const hasNumber = /[0-9]/.test(password);
+        const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>]/.test(password);
+        return hasMinLength && hasUppercase && hasLowercase && hasNumber && hasSpecialChar;
+    };
+
+    // Get password validation status
+    const getPasswordValidation = (password: string) => {
+        return {
+            hasMinLength: password.length >= 8,
+            hasUppercase: /[A-Z]/.test(password),
+            hasLowercase: /[a-z]/.test(password),
+            hasNumber: /[0-9]/.test(password),
+            hasSpecialChar: /[!@#$%^&*(),.?":{}|<>]/.test(password),
+        };
     };
 
     // ─── Render Components ───────────────────────────────────────
@@ -362,7 +466,7 @@ export default function UsersPage() {
                     </div>
                     <button
                         onClick={() => setShowAddModal(true)}
-                        className="flex items-center gap-2 px-6 py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-lg hover:shadow-xl transition-all duration-200"
+                        className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 cursor-pointer"
                     >
                         <FaPlus className="w-4 h-4" />
                         Add Staff
@@ -399,21 +503,17 @@ export default function UsersPage() {
                     </div>
 
                     {/* Search and Filter Bar */}
-                    <div className="p-6 border-b border-gray-100 flex gap-4">
-                        <div className="flex-1 relative">
+                    <div className="p-6 border-b border-gray-100">
+                        <div className="relative">
                             <FaSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
                             <input
                                 type="text"
                                 placeholder="Search Users"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full pl-11 pr-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
+                                className="w-2/4 pl-11 pr-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
                             />
                         </div>
-                        <button className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors">
-                            <FaFilter className="w-4 h-4 text-gray-600" />
-                            <span className="font-medium text-gray-700">Filter</span>
-                        </button>
                     </div>
 
                     {/* Users Table */}
@@ -454,22 +554,13 @@ export default function UsersPage() {
                                             </td>
                                             <td className="px-6 py-4 text-sm text-gray-700">{user.createdOn}</td>
                                             <td className="px-6 py-4">
-                                                <div className="flex gap-2">
-                                                    <button
-                                                        onClick={() => openViewModal(user)}
-                                                        className="p-2 bg-gray-600 hover:bg-gray-700 text-white rounded-lg transition-colors"
-                                                        title="View User"
-                                                    >
-                                                        <FaEye className="w-4 h-4" />
-                                                    </button>
-                                                    <button
-                                                        onClick={() => openEditModal(user)}
-                                                        className="p-2 bg-yellow-500 hover:bg-yellow-600 text-white rounded-lg transition-colors"
-                                                        title="Edit User"
-                                                    >
-                                                        <FaEdit className="w-4 h-4" />
-                                                    </button>
-                                                </div>
+                                                <button
+                                                    onClick={() => openViewModal(user)}
+                                                    className="p-2 bg-yellow-500 hover:bg-yellow-600 text-white rounded-lg transition-colors cursor-pointer"
+                                                    title="View User"
+                                                >
+                                                    <FaEdit className="w-4 h-4" />
+                                                </button>
                                             </td>
                                         </tr>
                                     ))}
@@ -606,7 +697,7 @@ export default function UsersPage() {
                                         setSelectedUser(null);
                                         resetForm();
                                     }}
-                                    className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                                    className="p-2 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
                                 >
                                     <FaTimes className="w-5 h-5 text-gray-600" />
                                 </button>
@@ -671,14 +762,14 @@ export default function UsersPage() {
                                             setSelectedUser(null);
                                             resetForm();
                                         }}
-                                        className="flex-1 px-4 py-2.5 border border-gray-200 rounded-xl font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+                                        className="cursor-pointer flex-1 px-4 py-2.5 border border-gray-200 rounded-xl font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
                                     >
                                         Cancel
                                     </button>
                                     <button
                                         type="submit"
                                         disabled={isSubmitting}
-                                        className="flex-1 px-4 py-2.5 bg-yellow-500 hover:bg-yellow-600 text-white font-semibold rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                                        className="cursor-pointer flex-1 px-4 py-2.5 bg-yellow-500 hover:bg-yellow-600 text-white font-semibold rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                                     >
                                         {isSubmitting ? (
                                             <>
@@ -698,50 +789,269 @@ export default function UsersPage() {
                 {/* View User Modal */}
                 {showViewModal && selectedUser && (
                     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                        <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full">
-                            <div className="border-b border-gray-200 px-6 py-4 flex items-center justify-between rounded-t-3xl">
-                                <h2 className="text-xl font-bold text-gray-900">User Details</h2>
+                        <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-hidden flex flex-col">
+                            {/* Header with gradient background */}
+                            <div className="bg-gradient-to-r from-blue-600 to-purple-600 px-5 py-6 relative shrink-0">
                                 <button
                                     onClick={() => {
                                         setShowViewModal(false);
                                         setSelectedUser(null);
                                     }}
-                                    className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                                    className="absolute top-4 right-4 p-2 hover:bg-white/20 rounded-lg transition-colors cursor-pointer" 
                                 >
-                                    <FaTimes className="w-5 h-5 text-gray-600" />
+                                    <FaTimes className="w-5 h-5 text-white" />
                                 </button>
-                            </div>
-                            <div className="p-6 space-y-4">
-                                <div>
-                                    <label className="block text-sm font-bold text-gray-500 mb-1">Name</label>
-                                    <p className="text-gray-900 font-medium">{selectedUser.name}</p>
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-bold text-gray-500 mb-1">Email</label>
-                                    <p className="text-gray-900">{selectedUser.email}</p>
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-bold text-gray-500 mb-1">Contact Number</label>
-                                    <p className="text-gray-900">{selectedUser.contactNumber}</p>
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-bold text-gray-500 mb-1">Role</label>
+                                
+                                {/* User Avatar */}
+                                <div className="flex flex-col items-center">
+                                    <div className="w-18 h-18 bg-white rounded-full flex items-center justify-center shadow-lg mb-4">
+                                        <FaUserCircle className="w-18 h-18 text-gray-400" />
+                                    </div>
+                                    <h2 className="text-xl font-semibold text-white mb-1">{selectedUser.name}</h2>
                                     <RoleBadge role={selectedUser.role} />
                                 </div>
-                                <div>
-                                    <label className="block text-sm font-bold text-gray-500 mb-1">Created On</label>
-                                    <p className="text-gray-900">{selectedUser.createdOn}</p>
+                            </div>
+
+                            {/* User Information Cards - Scrollable */}
+                            <div className="p-6 space-y-3 overflow-y-auto">
+                                {/* Email Card */}
+                                <div className="bg-gray-50 rounded-xl p-4 flex items-start gap-3 border border-gray-100">
+                                    <div className="p-2 bg-blue-100 rounded-lg shrink-0">
+                                        <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                        </svg>
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                        <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Email Address</label>
+                                        <p className="text-gray-900 font-medium break-all">{selectedUser.email}</p>
+                                    </div>
                                 </div>
+
+                                {/* Phone Card */}
+                                <div className="bg-gray-50 rounded-xl p-4 flex items-start gap-3 border border-gray-100">
+                                    <div className="p-2 bg-green-100 rounded-lg shrink-0">
+                                        <svg className="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+                                        </svg>
+                                    </div>
+                                    <div className="flex-1">
+                                        <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Contact Number</label>
+                                        <p className="text-gray-900 font-medium">{selectedUser.contactNumber}</p>
+                                    </div>
+                                </div>
+
+                                {/* Account Info Card */}
+                                <div className="bg-gray-50 rounded-xl p-4 flex items-start gap-3 border border-gray-100">
+                                    <div className="p-2 bg-purple-100 rounded-lg shrink-0">
+                                        <svg className="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                        </svg>
+                                    </div>
+                                    <div className="flex-1">
+                                        <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Account Created</label>
+                                        <p className="text-gray-900 font-medium">{selectedUser.createdOn}</p>
+                                    </div>
+                                </div>
+
+                                {/* Status Card */}
+                                <div className="bg-gray-50 rounded-xl p-4 flex items-start gap-3 border border-gray-100">
+                                    <div className="p-2 bg-green-100 rounded-lg shrink-0">
+                                        <FaCheckCircle className="w-5 h-5 text-green-600" />
+                                    </div>
+                                    <div className="flex-1">
+                                        <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Account Status</label>
+                                        <div className="flex items-center gap-2">
+                                            <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                                            <p className="text-gray-900 font-medium capitalize">{selectedUser.status || 'Active'}</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* User ID */}
+                                <div className="bg-gray-50 rounded-xl p-4 flex items-start gap-3 border border-gray-100">
+                                    <div className="p-2 bg-gray-200 rounded-lg shrink-0">
+                                        <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14" />
+                                        </svg>
+                                    </div>
+                                    <div className="flex-1">
+                                        <label className="block text-xs font-bold text-gray-500 uppercase mb-1">User ID</label>
+                                        <p className="text-gray-900 font-mono text-sm">{selectedUser.id}</p>
+                                    </div>
+                                </div>
+
+                                {/* Action Buttons */}
+                                <div className="flex gap-3 pt-4">
+                                    <button
+                                        onClick={() => {
+                                            setShowViewModal(false);
+                                            openEditModal(selectedUser);
+                                        }}
+                                        className="cursor-pointer flex-1 px-4 py-3 bg-yellow-500 hover:bg-yellow-600 text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-lg"
+                                    >
+                                        <FaEdit className="w-4 h-4" />
+                                        Edit User
+                                    </button>
+                                    <button
+                                        onClick={() => {
+                                            setShowViewModal(false);
+                                            openResetPasswordModal(selectedUser);
+                                        }}
+                                        className="cursor-pointer flex-1 px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-lg"
+                                    >
+                                        <FaKey className="w-4 h-4" />
+                                        Reset Password
+                                    </button>
+                                </div>
+
                                 <button
                                     onClick={() => {
                                         setShowViewModal(false);
                                         setSelectedUser(null);
                                     }}
-                                    className="w-full px-4 py-2.5 bg-gray-600 hover:bg-gray-700 text-white font-semibold rounded-xl transition-colors mt-4"
+                                    className="cursor-pointer w-full px-4 py-3 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl transition-colors shadow-lg"
                                 >
                                     Close
                                 </button>
                             </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Reset Password Modal */}
+                {showResetPasswordModal && selectedUser && (
+                    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                        <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full">
+                            <div className="border-b border-gray-200 px-6 py-4 flex items-center justify-between rounded-t-3xl">
+                                <h2 className="text-xl font-bold text-gray-900">Reset Password</h2>
+                                <button
+                                    onClick={() => {
+                                        setShowResetPasswordModal(false);
+                                        setSelectedUser(null);
+                                        setNewPassword('');
+                                    }}
+                                    className="cursor-pointer p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                                >
+                                    <FaTimes className="w-5 h-5 text-gray-600" />
+                                </button>
+                            </div>
+                            <form onSubmit={handleResetPassword} className="p-6 space-y-4">
+                                <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-4">
+                                    <p className="text-sm text-blue-800">
+                                        <strong>User:</strong> {selectedUser.name}
+                                    </p>
+                                    <p className="text-sm text-blue-800">
+                                        <strong>Email:</strong> {selectedUser.email}
+                                    </p>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-bold text-gray-700 mb-2">
+                                        New Password <span className="text-red-500">*</span>
+                                    </label>
+                                    <div className="relative">
+                                        <input
+                                            type={showPassword ? "text" : "password"}
+                                            required
+                                            value={newPassword}
+                                            onChange={(e) => setNewPassword(e.target.value)}
+                                            className="w-full px-4 py-3 pr-12 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                                            placeholder="Enter new password"
+                                            minLength={8}
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowPassword(!showPassword)}
+                                            className="cursor-pointer absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                                        >
+                                            {showPassword ? <FaEyeSlash className="w-5 h-5" /> : <FaEye className="w-5 h-5" />}
+                                        </button>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-bold text-gray-700 mb-2">
+                                        Confirm Password <span className="text-red-500">*</span>
+                                    </label>
+                                    <div className="relative">
+                                        <input
+                                            type={showConfirmPassword ? "text" : "password"}
+                                            required
+                                            value={confirmPassword}
+                                            onChange={(e) => setConfirmPassword(e.target.value)}
+                                            className="w-full px-4 py-3 pr-12 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                                            placeholder="Confirm new password"
+                                            minLength={8}
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                                            className="cursor-pointer absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                                        >
+                                            {showConfirmPassword ? <FaEyeSlash className="w-5 h-5" /> : <FaEye className="w-5 h-5" />}
+                                        </button>
+                                    </div>
+                                </div>
+                                {/* Password Requirements */}
+                                <div className="bg-gray-50 border border-gray-200 rounded-xl p-4">
+                                    <div className="flex items-start gap-2 mb-2">
+                                        <FaCheckCircle className="w-5 h-5 text-green-600 mt-0.5 shrink-0" />
+                                        <div>
+                                            <h4 className="font-bold text-gray-900 mb-2">Password must contain:</h4>
+                                            <ul className="space-y-1 text-sm">
+                                                <li className={`flex items-center gap-2 ${getPasswordValidation(newPassword).hasMinLength ? 'text-green-600' : 'text-gray-600'}`}>
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-current"></span>
+                                                    At least 8 characters
+                                                </li>
+                                                <li className={`flex items-center gap-2 ${getPasswordValidation(newPassword).hasUppercase ? 'text-green-600' : 'text-gray-600'}`}>
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-current"></span>
+                                                    One uppercase letter (A-Z)
+                                                </li>
+                                                <li className={`flex items-center gap-2 ${getPasswordValidation(newPassword).hasLowercase ? 'text-green-600' : 'text-gray-600'}`}>
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-current"></span>
+                                                    One lowercase letter (a-z)
+                                                </li>
+                                                <li className={`flex items-center gap-2 ${getPasswordValidation(newPassword).hasNumber ? 'text-green-600' : 'text-gray-600'}`}>
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-current"></span>
+                                                    One number (0-9)
+                                                </li>
+                                                <li className={`flex items-center gap-2 ${getPasswordValidation(newPassword).hasSpecialChar ? 'text-green-600' : 'text-gray-600'}`}>
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-current"></span>
+                                                    One special character (!@#$% etc.)
+                                                </li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="flex gap-3 pt-4">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setShowResetPasswordModal(false);
+                                            setSelectedUser(null);
+                                            setNewPassword('');
+                                            setConfirmPassword('');
+                                            setShowPassword(false);
+                                            setShowConfirmPassword(false);
+                                        }}
+                                        className="cursor-pointer flex-1 px-6 py-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl transition-colors shadow-lg"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        disabled={isSubmitting || newPassword !== confirmPassword || !validatePassword(newPassword)}
+                                        className="cursor-pointer flex-1 px-6 py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-lg"
+                                    >
+                                        {isSubmitting ? (
+                                            <>
+                                                <FaSpinner className="w-4 h-4 animate-spin inline mr-2" />
+                                                <span>Resetting...</span>
+                                            </>
+                                        ) : (
+                                            'Reset Password'
+                                        )}
+                                    </button>
+                                </div>
+                            </form>
                         </div>
                     </div>
                 )}
