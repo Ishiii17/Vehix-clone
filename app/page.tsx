@@ -264,7 +264,7 @@ export default function HomePage() {
 
                 <div key={currentTestimonial} className="relative z-10 animate-fade-in-up">
                   <p className="text-gray-600 leading-relaxed text-lg italic mb-8">
-                    "{testimonials[currentTestimonial].quote}"
+                    &ldquo;{testimonials[currentTestimonial].quote}&rdquo;
                   </p>
 
                   <div className="border-t border-gray-100 pt-6">
@@ -285,7 +285,7 @@ export default function HomePage() {
             <div className="text-center mb-10">
               <h2 className="text-4xl font-bold text-red-700 mb-2">Contact Us</h2>
               <p className="text-gray-600 text-sm font-medium">We would love to hear from you!</p>
-              <p className="text-gray-500 text-xs">Send us a message and we'll contact you back.</p>
+              <p className="text-gray-500 text-xs">Send us a message and we&apos;ll contact you back.</p>
             </div>
 
             <form className="space-y-6">
