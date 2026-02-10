@@ -451,7 +451,7 @@ export default function FeedbackPage() {
                                 {/* Would Recommend */}
                                 <div className="space-y-3">
                                     <label className="block text-sm font-bold text-gray-700">
-                                        Would you recommend Vehix to others? <span className="text-red-500">*</span>
+                                        Would you recommend Queens Rent a Car to others? <span className="text-red-500">*</span>
                                     </label>
                                     <div className="flex gap-4">
                                         <button
