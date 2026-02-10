@@ -1,8 +1,10 @@
 'use client';
 
-import { FaDollarSign, FaCalendarCheck, FaCar, FaCheck, FaArrowUp, FaArrowDown, FaEye, FaEdit, FaTrash } from 'react-icons/fa';
+import Link from 'next/link';
+import { FaDollarSign, FaCalendarCheck, FaCar, FaCheck, FaArrowUp, FaClock, FaExclamationTriangle, FaArrowRight, FaArrowDown } from 'react-icons/fa';
 
-// Sample Data
+// ─── Sample Data ─────────────────────────────────────────────
+
 const STATS = {
     totalSales: 1250000,
     totalBookings: 1234,
@@ -13,6 +15,15 @@ const STATS = {
     vehiclesAvailable: 17,
     rentalsChange: -3
 };
+
+const PENDING_COUNTS = {
+    pendingBookings: 5,
+    upcomingPickups: 3,
+    pendingReturns: 2,
+    overdueReturns: 1,
+};
+
+
 
 const RECENT_BOOKINGS = [
     { id: 'BK-2024-001', customer: 'John Doe', vehicle: 'Toyota Vios 2023', startDate: '2024-02-01', endDate: '2024-02-05', amount: 12500, status: 'confirmed' },
@@ -28,9 +39,6 @@ const FLEET_STATUS = [
     { vehicle: 'Toyota Fortuner', plateNumber: 'DEF-9012', status: 'rented' },
     { vehicle: 'Mitsubishi Xpander', plateNumber: 'GHI-3456', status: 'maintenance' },
     { vehicle: 'Suzuki Swift', plateNumber: 'JKL-7890', status: 'available' },
-    { vehicle: 'Mazda 3', plateNumber: 'MNO-2345', status: 'rented' },
-    { vehicle: 'Nissan Almera', plateNumber: 'PQR-6789', status: 'available' },
-    { vehicle: 'Hyundai Accent', plateNumber: 'STU-0123', status: 'rented' },
 ];
 
 const VEHICLE_INSPECTIONS = [
@@ -41,45 +49,33 @@ const VEHICLE_INSPECTIONS = [
     { date: '2024-01-29', vehicle: 'Suzuki Swift', plateNumber: 'JKL-7890', reviewedBy: 'Sarah Tech', status: 'passed' },
 ];
 
-const VOUCHERS = [
-    { code: 'SUMMER2024', discount: '20%', validFrom: '2024-06-01', validUntil: '2024-08-31', limit: 100, used: 45, status: 'active' },
-    { code: 'NEWUSER', discount: '₱500', validFrom: '2024-01-01', validUntil: '2024-12-31', limit: 500, used: 324, status: 'active' },
-    { code: 'HOLIDAY23', discount: '15%', validFrom: '2023-12-15', validUntil: '2024-01-15', limit: 200, used: 200, status: 'expired' },
-    { code: 'FLASH50', discount: '₱1000', validFrom: '2024-02-01', validUntil: '2024-02-29', limit: 50, used: 12, status: 'active' },
-    { code: 'WEEKEND', discount: '10%', validFrom: '2024-01-01', validUntil: '2024-06-30', limit: 1000, used: 0, status: 'inactive' },
-];
+// ─── Status Styles ───────────────────────────────────────────
 
-const STATUS_STYLES = {
-    // Booking statuses
+const STATUS_STYLES: Record<string, string> = {
     confirmed: 'bg-green-100 text-green-700 border-green-200',
     pending: 'bg-yellow-100 text-yellow-700 border-yellow-200',
     cancelled: 'bg-red-100 text-red-700 border-red-200',
-
-    // Fleet statuses
     available: 'bg-green-100 text-green-700 border-green-200',
     rented: 'bg-blue-100 text-blue-700 border-blue-200',
     maintenance: 'bg-orange-100 text-orange-700 border-orange-200',
-
-    // Inspection statuses
     passed: 'bg-green-100 text-green-700 border-green-200',
     failed: 'bg-red-100 text-red-700 border-red-200',
-
-    // Voucher statuses
-    active: 'bg-green-100 text-green-700 border-green-200',
-    expired: 'bg-gray-100 text-gray-700 border-gray-200',
-    inactive: 'bg-orange-100 text-orange-700 border-orange-200',
 };
+
+
+
+// ─── Component ───────────────────────────────────────────────
 
 export default function AdminDashboardPage() {
     return (
         <div className="space-y-6">
-            {/* Stats Grid */}
+
+            {/* ── Stats Grid ────────────────────────────── */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 {/* Total Sales */}
                 <div className="group bg-white rounded-3xl p-6 border border-gray-100 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] hover:shadow-xl hover:-translate-y-1 transition-all duration-300 relative overflow-hidden">
                     <div className="absolute -right-6 -top-6 w-32 h-32 bg-emerald-50 rounded-full blur-3xl opacity-60 group-hover:opacity-80 transition-opacity"></div>
                     <div className="absolute -left-6 -bottom-6 w-32 h-32 bg-emerald-50 rounded-full blur-3xl opacity-60 group-hover:opacity-80 transition-opacity"></div>
-
                     <div className="relative">
                         <div className="flex justify-between items-start mb-6">
                             <div className="p-3.5 bg-gradient-to-br from-emerald-50 to-emerald-100/50 rounded-2xl text-emerald-600 shadow-sm border border-emerald-100/50 group-hover:scale-110 transition-transform duration-300">
@@ -90,12 +86,9 @@ export default function AdminDashboardPage() {
                                 <span>{STATS.salesTrend}%</span>
                             </div>
                         </div>
-
                         <div className="space-y-1">
                             <h3 className="text-gray-500 text-sm font-medium tracking-wide">Total Sales</h3>
-                            <div className="flex items-baseline gap-2">
-                                <span className="text-3xl font-bold text-gray-900 tracking-tight">₱{STATS.totalSales.toLocaleString()}</span>
-                            </div>
+                            <span className="text-3xl font-bold text-gray-900 tracking-tight">₱{STATS.totalSales.toLocaleString()}</span>
                             <p className="text-xs text-gray-400 font-medium pt-1">vs last month</p>
                         </div>
                     </div>
@@ -105,7 +98,6 @@ export default function AdminDashboardPage() {
                 <div className="group bg-white rounded-3xl p-6 border border-gray-100 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] hover:shadow-xl hover:-translate-y-1 transition-all duration-300 relative overflow-hidden">
                     <div className="absolute -right-6 -top-6 w-32 h-32 bg-blue-50 rounded-full blur-3xl opacity-60 group-hover:opacity-80 transition-opacity"></div>
                     <div className="absolute -left-6 -bottom-6 w-32 h-32 bg-blue-50 rounded-full blur-3xl opacity-60 group-hover:opacity-80 transition-opacity"></div>
-
                     <div className="relative">
                         <div className="flex justify-between items-start mb-6">
                             <div className="p-3.5 bg-gradient-to-br from-blue-50 to-blue-100/50 rounded-2xl text-blue-600 shadow-sm border border-blue-100/50 group-hover:scale-110 transition-transform duration-300">
@@ -116,12 +108,9 @@ export default function AdminDashboardPage() {
                                 <span>{STATS.bookingsTrend}%</span>
                             </div>
                         </div>
-
                         <div className="space-y-1">
                             <h3 className="text-gray-500 text-sm font-medium tracking-wide">Total Bookings</h3>
-                            <div className="flex items-baseline gap-2">
-                                <span className="text-3xl font-bold text-gray-900 tracking-tight">{STATS.totalBookings.toLocaleString()}</span>
-                            </div>
+                            <span className="text-3xl font-bold text-gray-900 tracking-tight">{STATS.totalBookings.toLocaleString()}</span>
                             <p className="text-xs text-gray-400 font-medium pt-1">Growth this month</p>
                         </div>
                     </div>
@@ -131,7 +120,6 @@ export default function AdminDashboardPage() {
                 <div className="group bg-white rounded-3xl p-6 border border-gray-100 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] hover:shadow-xl hover:-translate-y-1 transition-all duration-300 relative overflow-hidden">
                     <div className="absolute -right-6 -top-6 w-32 h-32 bg-purple-50 rounded-full blur-3xl opacity-60 group-hover:opacity-80 transition-opacity"></div>
                     <div className="absolute -left-6 -bottom-6 w-32 h-32 bg-purple-50 rounded-full blur-3xl opacity-60 group-hover:opacity-80 transition-opacity"></div>
-
                     <div className="relative">
                         <div className="flex justify-between items-start mb-6">
                             <div className="p-3.5 bg-gradient-to-br from-purple-50 to-purple-100/50 rounded-2xl text-purple-600 shadow-sm border border-purple-100/50 group-hover:scale-110 transition-transform duration-300">
@@ -141,7 +129,6 @@ export default function AdminDashboardPage() {
                                 <span>{STATS.vehiclesAvailable} Avail</span>
                             </div>
                         </div>
-
                         <div className="space-y-1">
                             <h3 className="text-gray-500 text-sm font-medium tracking-wide">Total Vehicles</h3>
                             <div className="flex items-baseline gap-2">
@@ -162,7 +149,6 @@ export default function AdminDashboardPage() {
                 <div className="group bg-white rounded-3xl p-6 border border-gray-100 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] hover:shadow-xl hover:-translate-y-1 transition-all duration-300 relative overflow-hidden">
                     <div className="absolute -right-6 -top-6 w-32 h-32 bg-orange-50 rounded-full blur-3xl opacity-60 group-hover:opacity-80 transition-opacity"></div>
                     <div className="absolute -left-6 -bottom-6 w-32 h-32 bg-orange-50 rounded-full blur-3xl opacity-60 group-hover:opacity-80 transition-opacity"></div>
-
                     <div className="relative">
                         <div className="flex justify-between items-start mb-6">
                             <div className="p-3.5 bg-gradient-to-br from-orange-50 to-orange-100/50 rounded-2xl text-orange-600 shadow-sm border border-orange-100/50 group-hover:scale-110 transition-transform duration-300">
@@ -172,7 +158,6 @@ export default function AdminDashboardPage() {
                                 <span>{((STATS.activeRentals / STATS.totalVehicles) * 100).toFixed(0)}% Util</span>
                             </div>
                         </div>
-
                         <div className="space-y-1">
                             <h3 className="text-gray-500 text-sm font-medium tracking-wide">Active Rentals</h3>
                             <div className="flex items-baseline gap-2">
@@ -188,10 +173,56 @@ export default function AdminDashboardPage() {
                 </div>
             </div>
 
-            {/* Recent Bookings Table */}
+            {/* ── Pending Action Counts ─────────────────── */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-yellow-50 border border-yellow-200 rounded-2xl p-4 flex items-center gap-4">
+                    <div className="p-3 bg-yellow-100 rounded-xl">
+                        <FaClock className="w-5 h-5 text-yellow-600" />
+                    </div>
+                    <div>
+                        <p className="text-2xl font-bold text-yellow-800">{PENDING_COUNTS.pendingBookings}</p>
+                        <p className="text-xs font-medium text-yellow-600">Pending Bookings</p>
+                    </div>
+                </div>
+
+                <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 flex items-center gap-4">
+                    <div className="p-3 bg-blue-100 rounded-xl">
+                        <FaArrowUp className="w-5 h-5 text-blue-600" />
+                    </div>
+                    <div>
+                        <p className="text-2xl font-bold text-blue-800">{PENDING_COUNTS.upcomingPickups}</p>
+                        <p className="text-xs font-medium text-blue-600">Upcoming Pickups</p>
+                    </div>
+                </div>
+
+                <div className="bg-purple-50 border border-purple-200 rounded-2xl p-4 flex items-center gap-4">
+                    <div className="p-3 bg-purple-100 rounded-xl">
+                        <FaArrowDown className="w-5 h-5 text-purple-600" />
+                    </div>
+                    <div>
+                        <p className="text-2xl font-bold text-purple-800">{PENDING_COUNTS.pendingReturns}</p>
+                        <p className="text-xs font-medium text-purple-600">Pending Returns</p>
+                    </div>
+                </div>
+
+                <div className="bg-red-50 border border-red-200 rounded-2xl p-4 flex items-center gap-4">
+                    <div className="p-3 bg-red-100 rounded-xl">
+                        <FaExclamationTriangle className="w-5 h-5 text-red-600" />
+                    </div>
+                    <div>
+                        <p className="text-2xl font-bold text-red-800">{PENDING_COUNTS.overdueReturns}</p>
+                        <p className="text-xs font-medium text-red-600">Overdue Returns</p>
+                    </div>
+                </div>
+            </div>
+
+            {/* ── Recent Bookings ───────────────────── */}
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
                 <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
                     <h2 className="text-lg font-bold text-gray-900">Recent Bookings</h2>
+                    <Link href="/dashboard/bookings" className="flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary/80 transition-colors">
+                        View All <FaArrowRight className="w-3 h-3" />
+                    </Link>
                 </div>
                 <div className="overflow-x-auto">
                     <table className="w-full">
@@ -200,8 +231,6 @@ export default function AdminDashboardPage() {
                                 <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Booking ID</th>
                                 <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Customer</th>
                                 <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Vehicle</th>
-                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Start Date</th>
-                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">End Date</th>
                                 <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Amount</th>
                                 <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Status</th>
                             </tr>
@@ -212,11 +241,9 @@ export default function AdminDashboardPage() {
                                     <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">{booking.id}</td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{booking.customer}</td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{booking.vehicle}</td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{booking.startDate}</td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{booking.endDate}</td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">₱{booking.amount.toLocaleString()}</td>
                                     <td className="px-6 py-4 whitespace-nowrap">
-                                        <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase border ${STATUS_STYLES[booking.status as keyof typeof STATUS_STYLES]}`}>
+                                        <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase border ${STATUS_STYLES[booking.status] || ''}`}>
                                             {booking.status}
                                         </span>
                                     </td>
@@ -227,12 +254,15 @@ export default function AdminDashboardPage() {
                 </div>
             </div>
 
-            {/* Fleet Status & Vehicle Inspections */}
+            {/* ── Fleet Status + Vehicle Inspections ────── */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Fleet Status */}
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                    <div className="px-6 py-4 border-b border-gray-100">
+                    <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
                         <h2 className="text-lg font-bold text-gray-900">Fleet Status</h2>
+                        <Link href="/dashboard/fleet" className="flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary/80 transition-colors">
+                            View All <FaArrowRight className="w-3 h-3" />
+                        </Link>
                     </div>
                     <div className="overflow-x-auto">
                         <table className="w-full">
@@ -249,7 +279,7 @@ export default function AdminDashboardPage() {
                                         <td className="px-6 py-3 text-sm text-gray-700">{vehicle.vehicle}</td>
                                         <td className="px-6 py-3 text-sm font-semibold text-gray-900">{vehicle.plateNumber}</td>
                                         <td className="px-6 py-3">
-                                            <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase border ${STATUS_STYLES[vehicle.status as keyof typeof STATUS_STYLES]}`}>
+                                            <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase border ${STATUS_STYLES[vehicle.status] || ''}`}>
                                                 {vehicle.status}
                                             </span>
                                         </td>
@@ -262,8 +292,11 @@ export default function AdminDashboardPage() {
 
                 {/* Vehicle Inspections */}
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                    <div className="px-6 py-4 border-b border-gray-100">
+                    <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
                         <h2 className="text-lg font-bold text-gray-900">Vehicle Inspections</h2>
+                        <Link href="/dashboard/fleet" className="flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary/80 transition-colors">
+                            View All <FaArrowRight className="w-3 h-3" />
+                        </Link>
                     </div>
                     <div className="overflow-x-auto">
                         <table className="w-full">
@@ -285,7 +318,7 @@ export default function AdminDashboardPage() {
                                         </td>
                                         <td className="px-6 py-3 text-sm text-gray-700">{inspection.reviewedBy}</td>
                                         <td className="px-6 py-3">
-                                            <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase border ${STATUS_STYLES[inspection.status as keyof typeof STATUS_STYLES]}`}>
+                                            <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase border ${STATUS_STYLES[inspection.status] || ''}`}>
                                                 {inspection.status}
                                             </span>
                                         </td>
@@ -294,56 +327,6 @@ export default function AdminDashboardPage() {
                             </tbody>
                         </table>
                     </div>
-                </div>
-            </div>
-
-            {/* Vouchers Table */}
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-                    <h2 className="text-lg font-bold text-gray-900">Vouchers</h2>
-                </div>
-                <div className="overflow-x-auto">
-                    <table className="w-full">
-                        <thead className="bg-gray-50">
-                            <tr>
-                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Code</th>
-                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Discount</th>
-                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Valid From</th>
-                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Valid Until</th>
-                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Usage</th>
-                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-100">
-                            {VOUCHERS.map((voucher, idx) => {
-                                const usagePercent = (voucher.used / voucher.limit) * 100;
-                                return (
-                                    <tr key={idx} className="hover:bg-gray-50 transition-colors">
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900">{voucher.code}</td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-primary">{voucher.discount}</td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{voucher.validFrom}</td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{voucher.validUntil}</td>
-                                        <td className="px-6 py-4 whitespace-nowrap">
-                                            <div className="flex items-center gap-3">
-                                                <div className="flex-1 bg-gray-200 rounded-full h-2 w-24">
-                                                    <div
-                                                        className="bg-primary h-2 rounded-full transition-all"
-                                                        style={{ width: `${Math.min(usagePercent, 100)}%` }}
-                                                    ></div>
-                                                </div>
-                                                <span className="text-sm text-gray-700">{voucher.used}/{voucher.limit}</span>
-                                            </div>
-                                        </td>
-                                        <td className="px-6 py-4 whitespace-nowrap">
-                                            <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase border ${STATUS_STYLES[voucher.status as keyof typeof STATUS_STYLES]}`}>
-                                                {voucher.status}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                );
-                            })}
-                        </tbody>
-                    </table>
                 </div>
             </div>
         </div>
