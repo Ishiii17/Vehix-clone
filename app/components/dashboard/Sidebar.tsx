@@ -12,6 +12,7 @@ import {
     FaCar,
     FaUsers,
     FaTicketAlt,
+    FaClipboardList,
     FaCog,
     FaSignOutAlt
 } from 'react-icons/fa';
@@ -25,6 +26,7 @@ const menuItems = [
     { name: 'Fleet', icon: FaCar, href: '/dashboard/fleet', module: 'fleet' },
     { name: 'Users', icon: FaUsers, href: '/dashboard/users', module: 'users' },
     { name: 'Vouchers', icon: FaTicketAlt, href: '/dashboard/vouchers', module: 'vouchers' },
+    { name: 'System Logs', icon: FaClipboardList, href: '/dashboard/logs', module: 'system-logs' },
     { name: 'Settings', icon: FaCog, href: '/dashboard/settings', module: 'settings' },
 ];
 

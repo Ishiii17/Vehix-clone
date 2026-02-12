@@ -27,7 +27,9 @@ export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
     'fleet',
     'users',
     'vouchers',
+    'vouchers',
     'settings',
+    'system-logs',
   ],
   staff: [
     'dashboard',
