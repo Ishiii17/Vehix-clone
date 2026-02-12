@@ -1,0 +1,1244 @@
+'use client';
+
+
+import { useState, useEffect } from 'react';
+import { FaCar, FaSearch, FaFilter, FaEdit, FaWrench, FaPlus, FaTimes, FaCamera, FaCheckCircle, FaEye, FaBell, FaBan, FaMapMarkerAlt, FaCog, FaCalendarAlt } from 'react-icons/fa';
+
+
+// Placeholder data — replace with API calls
+const FLEET_STATS = {
+    totalVehicles: 10,
+    available: 7,
+    unavailable: 1,
+    maintenance: 1,
+};
+
+
+const VEHICLES = [
+    {
+        id: 'V001',
+        brand: 'Toyota',
+        model: 'Avanza',
+        year: 2025,
+        licensePlate: 'ABC 1234',
+        mileage: '5,000 km',
+        status: 'Available',
+        transmission: 'Manual',
+        fuelType: 'Gasoline',
+        capacity: '7 seater',
+        dailyRate: 2500,
+        totalBookings: 21,
+        upcomingBookings: 1,
+        completedBookings: 20,
+        cancellations: 0,
+        totalSales: 50000,
+    },
+    {
+        id: 'V002',
+        brand: 'Mitsubishi',
+        model: 'Mirage',
+        year: 2022,
+        licensePlate: 'ABC 1234',
+        mileage: '5,000 km',
+        status: 'Unavailable',
+        transmission: 'Automatic',
+        fuelType: 'Gasoline',
+        capacity: '5 seater',
+        dailyRate: 1500,
+        totalBookings: 15,
+        upcomingBookings: 0,
+        completedBookings: 15,
+        cancellations: 0,
+        totalSales: 22500,
+    },
+    {
+        id: 'V003',
+        brand: 'Mitsubishi',
+        model: 'Mirage',
+        year: 2022,
+        licensePlate: 'ABC 1234',
+        mileage: '5,000 km',
+        status: 'Maintenance',
+        transmission: 'Automatic',
+        fuelType: 'Gasoline',
+        capacity: '5 seater',
+        dailyRate: 1500,
+        totalBookings: 10,
+        upcomingBookings: 0,
+        completedBookings: 10,
+        cancellations: 0,
+        totalSales: 15000,
+    },
+    {
+        id: 'V004',
+        brand: 'Toyota',
+        model: 'Wigo',
+        year: 2025,
+        licensePlate: 'ABC 1234',
+        mileage: '5,000 km',
+        status: 'Available',
+        transmission: 'Automatic',
+        fuelType: 'Gasoline',
+        capacity: '5 seater',
+        dailyRate: 1200,
+        totalBookings: 5,
+        upcomingBookings: 1,
+        completedBookings: 4,
+        cancellations: 0,
+        totalSales: 4800,
+    },
+    {
+        id: 'V005',
+        brand: 'Toyota',
+        model: 'Wigo',
+        year: 2022,
+        licensePlate: 'ABC 1234',
+        mileage: '5,000 km',
+        status: 'Available',
+        transmission: 'Automatic',
+        fuelType: 'Gasoline',
+        capacity: '5 seater',
+        dailyRate: 1200,
+        totalBookings: 8,
+        upcomingBookings: 2,
+        completedBookings: 6,
+        cancellations: 0,
+        totalSales: 7200,
+    },
+    {
+        id: 'V006',
+        brand: 'Toyota',
+        model: 'Wigo',
+        year: 2025,
+        licensePlate: 'ABC 1234',
+        mileage: '5,000 km',
+        status: 'Available',
+        transmission: 'Automatic',
+        fuelType: 'Gasoline',
+        capacity: '5 seater',
+        dailyRate: 1200,
+        totalBookings: 3,
+        upcomingBookings: 0,
+        completedBookings: 3,
+        cancellations: 0,
+        totalSales: 3600,
+    },
+    {
+        id: 'V007',
+        brand: 'Toyota',
+        model: 'Wigo',
+        year: 2018,
+        licensePlate: 'ABC 1234',
+        mileage: '5,000 km',
+        status: 'Available',
+        transmission: 'Manual',
+        fuelType: 'Gasoline',
+        capacity: '5 seater',
+        dailyRate: 1000,
+        totalBookings: 25,
+        upcomingBookings: 0,
+        completedBookings: 25,
+        cancellations: 0,
+        totalSales: 25000,
+    },
+];
+
+
+const MAINTENANCE_RECORDS = [
+    {
+        id: 'MAINT-004',
+        vehicleId: 'V004',
+        vehicleName: 'Toyota Vios',
+        licensePlate: 'ABC 1234',
+        type: 'Oil Change',
+        status: 'Scheduled',
+        description: 'Regular oil change and filter replacement',
+        scheduledDate: '08/20/2025',
+        datePerformed: 'Not performed',
+        cost: '₱ 0.00',
+        performedBy: 'Not Assigned',
+        createdDate: '2024-01-10',
+    },
+    {
+        id: 'MAINT-003',
+        vehicleId: 'V001',
+        vehicleName: 'Toyota Vios',
+        licensePlate: 'ABC 1234',
+        type: 'Oil Change',
+        status: 'Completed',
+        description: 'Regular oil change and filter replacement',
+        scheduledDate: '01/10/2025',
+        datePerformed: '01/10/2025',
+        cost: '₱ 4,000',
+        performedBy: 'AutoCare Center',
+        createdDate: '2024-01-05',
+    },
+    {
+        id: 'MAINT-002',
+        vehicleId: 'V001',
+        vehicleName: 'Toyota Vios',
+        licensePlate: 'ABC 1234',
+        type: 'Oil Change',
+        status: 'Overdue',
+        description: 'Regular oil change and filter replacement',
+        scheduledDate: '01/10/2025',
+        datePerformed: 'Not performed',
+        cost: '₱ 0.00',
+        performedBy: 'Not Assigned',
+        createdDate: '2024-01-01',
+    },
+    {
+        id: 'MAINT-001',
+        vehicleId: 'V001',
+        vehicleName: 'Toyota Vios',
+        licensePlate: 'ABC 1234',
+        type: 'Oil Change',
+        status: 'Completed',
+        description: 'Regular oil change and filter replacement',
+        scheduledDate: '01/10/2025',
+        datePerformed: '01/10/2025',
+        cost: '₱ 4,000',
+        performedBy: 'AutoCare Center',
+        createdDate: '2023-12-15',
+    },
+];
+
+
+const VEHICLE_STATUS_STYLES: Record<string, string> = {
+    Available: 'bg-green-100 text-green-700 border-green-200',
+    Unavailable: 'bg-red-100 text-red-700 border-red-200',
+    Maintenance: 'bg-orange-100 text-orange-700 border-orange-200',
+};
+
+
+const VEHICLE_ACTION_STYLES: Record<string, string> = {
+    Available: 'bg-green-100 text-green-600 hover:bg-green-200',
+    Unavailable: 'bg-red-100 text-red-600 hover:bg-red-200',
+    Maintenance: 'bg-green-100 text-green-600 hover:bg-green-200',
+};
+
+
+type VehicleData = typeof VEHICLES[number];
+type MaintenanceRecord = typeof MAINTENANCE_RECORDS[number];
+
+
+export default function FleetPage() {
+    const [activeTab, setActiveTab] = useState<'vehicle' | 'inspections' | 'maintenance'>('vehicle');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [viewVehicle, setViewVehicle] = useState<VehicleData | null>(null);
+    const [editVehicle, setEditVehicle] = useState<VehicleData | null>(null); // Used for editing
+    const [showAddVehicle, setShowAddVehicle] = useState(false); // Used for adding
+    const [maintenanceVehicle, setMaintenanceVehicle] = useState<VehicleData | null>(null);
+    const [showAddMaintenance, setShowAddMaintenance] = useState(false);
+    const [editRecord, setEditRecord] = useState<MaintenanceRecord | null>(null);
+    const [viewRecord, setViewRecord] = useState<MaintenanceRecord | null>(null);
+    const [successMessage, setSuccessMessage] = useState('');
+
+
+    const showSuccess = (message: string) => {
+        setSuccessMessage(message);
+    };
+
+
+    const tabs = [
+        { key: 'vehicle' as const, label: 'Vehicle Management' },
+        { key: 'inspections' as const, label: 'Vehicle Inspections' },
+        { key: 'maintenance' as const, label: 'Maintenance Records' },
+    ];
+
+
+    return (
+        <div className="space-y-6">
+
+
+            {/* Page Title */}
+            <div className="flex items-center justify-between">
+                <h1 className="text-3xl font-bold text-gray-900">Fleet Management</h1>
+            </div>
+
+
+            {/* Tabs */}
+            <div className="flex border-b border-gray-200">
+                {tabs.map((tab) => (
+                    <button
+                        key={tab.key}
+                        onClick={() => setActiveTab(tab.key)}
+                        className={`px-6 py-3 text-sm font-semibold transition-all duration-200 border-b-2 -mb-px ${activeTab === tab.key
+                            ? 'text-gray-900 border-gray-900'
+                            : 'text-gray-500 border-transparent hover:text-gray-700 hover:border-gray-300'
+                            }`}
+                    >
+                        {tab.label}
+                    </button>
+                ))}
+            </div>
+
+
+            {/* Stats Grid - Only show on Vehicle Management tab */}
+            {activeTab === 'vehicle' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {/* Total Vehicle */}
+                    <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                        <div className="border-t-4 border-blue-500"></div>
+                        <div className="p-5">
+                            <div className="flex items-center justify-between mb-2">
+                                <span className="text-sm font-semibold text-gray-700">Total Vehicle</span>
+                                <FaCar className="w-5 h-5 text-blue-500" />
+                            </div>
+                            <p className="text-3xl font-bold text-gray-900">{FLEET_STATS.totalVehicles}</p>
+                        </div>
+                    </div>
+
+
+                    {/* Available */}
+                    <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                        <div className="border-t-4 border-green-500"></div>
+                        <div className="p-5">
+                            <div className="flex items-center justify-between mb-2">
+                                <span className="text-sm font-semibold text-gray-700">Available</span>
+                                <FaCheckCircle className="w-5 h-5 text-green-500" />
+                            </div>
+                            <p className="text-3xl font-bold text-gray-900">{FLEET_STATS.available}</p>
+                        </div>
+                    </div>
+
+
+                    {/* Unavailable */}
+                    <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                        <div className="border-t-4 border-red-500"></div>
+                        <div className="p-5">
+                            <div className="flex items-center justify-between mb-2">
+                                <span className="text-sm font-semibold text-gray-700">Unavailable</span>
+                                <FaBan className="w-5 h-5 text-red-500" />
+                            </div>
+                            <p className="text-3xl font-bold text-gray-900">{FLEET_STATS.unavailable}</p>
+                        </div>
+                    </div>
+
+
+                    {/* Maintenance */}
+                    <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                        <div className="border-t-4 border-gray-400"></div>
+                        <div className="p-5">
+                            <div className="flex items-center justify-between mb-2">
+                                <span className="text-sm font-semibold text-gray-700">Maintenance</span>
+                                <FaWrench className="w-5 h-5 text-gray-400" />
+                            </div>
+                            <p className="text-3xl font-bold text-gray-900">{FLEET_STATS.maintenance}</p>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+
+            {/* Active Tab Content */}
+            {activeTab === 'vehicle' ? (
+                <VehicleManagementTab
+                    searchQuery={searchQuery}
+                    setSearchQuery={setSearchQuery}
+                    onViewVehicle={setViewVehicle}
+                    onEditVehicle={setEditVehicle}
+                    onAddVehicle={() => setShowAddVehicle(true)}
+                    onMaintenanceVehicle={setMaintenanceVehicle}
+                />
+            ) : activeTab === 'inspections' ? (
+                <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-12 text-center">
+                    <FaEye className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+                    <h3 className="text-lg font-semibold text-gray-500">Vehicle Inspections</h3>
+                    <p className="text-sm text-gray-400 mt-1">Inspection records will appear here.</p>
+                </div>
+            ) : (
+                <MaintenanceRecordsTab
+                    onAddRecord={() => setShowAddMaintenance(true)}
+                    onViewRecord={setViewRecord}
+                />
+            )}
+
+
+            {/* View Vehicle Modal */}
+            {viewVehicle && (
+                <ViewVehicleModal
+                    vehicle={viewVehicle}
+                    onClose={() => setViewVehicle(null)}
+                    onEdit={() => {
+                        setEditVehicle(viewVehicle);
+                        setViewVehicle(null);
+                    }}
+                />
+            )}
+
+
+            {/* Add/Edit Vehicle Modal */}
+            {(showAddVehicle || editVehicle) && (
+                <AddVehicleModal
+                    vehicle={editVehicle}
+                    onClose={() => { setShowAddVehicle(false); setEditVehicle(null); }}
+                    onSuccess={() => {
+                        setShowAddVehicle(false);
+                        setEditVehicle(null);
+                        showSuccess(editVehicle ? 'Vehicle updated successfully' : 'Vehicle added successfully');
+                    }}
+                />
+            )}
+
+
+            {/* View Maintenance Record Modal */}
+            {viewRecord && (
+                <ViewMaintenanceModal
+                    record={viewRecord}
+                    onClose={() => setViewRecord(null)}
+                    onEdit={() => {
+                        setViewRecord(null);
+                        setEditRecord(viewRecord);
+                    }}
+                />
+            )}
+
+
+            {/* Add / Edit Maintenance Record Modal */}
+            {(maintenanceVehicle || showAddMaintenance || editRecord) && (
+                <AddMaintenanceModal
+                    preselectedVehicleId={maintenanceVehicle?.id}
+                    existingRecord={editRecord}
+                    onClose={() => { setMaintenanceVehicle(null); setShowAddMaintenance(false); setEditRecord(null); }}
+                    onSuccess={() => {
+                        setMaintenanceVehicle(null);
+                        setShowAddMaintenance(false);
+                        setEditRecord(null);
+                        showSuccess(editRecord ? 'Maintenance record updated successfully' : 'Maintenance record created successfully');
+                    }}
+                />
+            )}
+
+
+            {/* Success Confirmation Modal */}
+            {successMessage && (
+                <SuccessModal
+                    message={successMessage}
+                    onClose={() => setSuccessMessage('')}
+                />
+            )}
+        </div>
+    );
+}
+
+
+
+
+function VehicleManagementTab({
+    searchQuery,
+    setSearchQuery,
+    onViewVehicle,
+    onEditVehicle,
+    onAddVehicle,
+    onMaintenanceVehicle,
+}: {
+    searchQuery: string;
+    setSearchQuery: (q: string) => void;
+    onViewVehicle: (v: VehicleData) => void;
+    onEditVehicle: (v: VehicleData) => void;
+    onAddVehicle: () => void;
+    onMaintenanceVehicle: (v: VehicleData) => void;
+}) {
+    const filteredVehicles = VEHICLES.filter(v =>
+        v.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        v.brand.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        v.model.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        v.licensePlate.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+
+
+    return (
+        <div className="space-y-4">
+            {/* Search, Filter & Add Vehicle Row */}
+            <div className="flex items-center gap-3">
+                <div className="relative w-72">
+                    <FaSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <input
+                        type="text"
+                        placeholder="Search..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-400 transition-all"
+                    />
+                </div>
+                <button className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-50 transition-all">
+                    <FaFilter className="w-3.5 h-3.5" />
+                    Filter
+                </button>
+                <div className="flex-1"></div>
+                <button
+                    onClick={onAddVehicle}
+                    className="flex items-center gap-2 px-4 py-2.5 bg-gray-900 rounded-xl text-sm font-semibold text-white hover:bg-gray-800 transition-all shadow-sm"
+                >
+                    <FaPlus className="w-3 h-3" />
+                    Add Vehicle
+                </button>
+            </div>
+
+
+            {/* Vehicle Table */}
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+                <div className="overflow-x-auto">
+                    <table className="w-full">
+                        <thead className="bg-gray-50 border-b border-gray-200">
+                            <tr>
+                                <th className="px-6 py-3.5 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Vehicle ID</th>
+                                <th className="px-6 py-3.5 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Brand</th>
+                                <th className="px-6 py-3.5 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Model</th>
+                                <th className="px-6 py-3.5 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Year</th>
+                                <th className="px-6 py-3.5 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">License Plate</th>
+                                <th className="px-6 py-3.5 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Milage</th>
+                                <th className="px-6 py-3.5 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Status</th>
+                                <th className="px-6 py-3.5 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                            {filteredVehicles.map((vehicle) => (
+                                <tr key={vehicle.id} className="hover:bg-gray-50/50 transition-colors">
+                                    <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">{vehicle.id}</td>
+                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{vehicle.brand}</td>
+                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{vehicle.model}</td>
+                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{vehicle.year}</td>
+                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{vehicle.licensePlate}</td>
+                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{vehicle.mileage}</td>
+                                    <td className="px-6 py-4 whitespace-nowrap text-center">
+                                        <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-bold uppercase border ${VEHICLE_STATUS_STYLES[vehicle.status] || 'bg-gray-100 text-gray-700'}`}>
+                                            {vehicle.status}
+                                        </span>
+                                    </td>
+                                    <td className="px-6 py-4 whitespace-nowrap text-center">
+                                        <div className="flex items-center justify-center gap-3">
+                                            <button
+                                                onClick={() => onViewVehicle(vehicle)}
+                                                className="p-2 text-gray-500 hover:text-blue-600 transition-colors"
+                                                title="View"
+                                            >
+                                                <FaEye className="w-5 h-5" />
+                                            </button>
+                                            {/* Edit Button */}
+                                            <button
+                                                onClick={() => onEditVehicle(vehicle)}
+                                                className="p-2 text-gray-500 hover:text-green-600 transition-colors"
+                                                title="Edit"
+                                            >
+                                                <FaEdit className="w-5 h-5" />
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+
+
+
+
+
+function MaintenanceRecordsTab({ onAddRecord, onViewRecord }: { onAddRecord: () => void; onViewRecord: (r: MaintenanceRecord) => void; }) {
+    const [filterStatus, setFilterStatus] = useState('All');
+    const [searchQuery, setSearchQuery] = useState('');
+
+
+    const stats = {
+        completed: MAINTENANCE_RECORDS.filter(r => r.status === 'Completed').length,
+        scheduled: MAINTENANCE_RECORDS.filter(r => r.status === 'Scheduled').length,
+        overdue: MAINTENANCE_RECORDS.filter(r => r.status === 'Overdue').length,
+    };
+
+
+    const filteredRecords = MAINTENANCE_RECORDS.filter(r => {
+        const matchesStatus = filterStatus === 'All' || r.status === filterStatus;
+        const matchesSearch = r.vehicleName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            r.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            r.licensePlate.toLowerCase().includes(searchQuery.toLowerCase());
+        return matchesStatus && matchesSearch;
+    });
+
+
+    const getStatusColor = (status: string) => {
+        switch (status) {
+            case 'Completed': return 'green';
+            case 'Scheduled': return 'blue';
+            case 'Overdue': return 'red';
+            default: return 'gray';
+        }
+    };
+
+
+    return (
+        <div className="space-y-6">
+            {/* Stats Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-200 relative overflow-hidden">
+                    <div className="absolute top-0 left-0 w-full h-1 bg-green-500"></div>
+                    <div className="flex justify-between items-start">
+                        <div>
+                            <h3 className="text-lg font-bold text-gray-900">Completed</h3>
+                            <p className="text-3xl font-bold mt-2">{stats.completed}</p>
+                        </div>
+                        <div className="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center">
+                            <FaCheckCircle className="text-green-500 w-5 h-5" />
+                        </div>
+                    </div>
+                </div>
+                <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-200 relative overflow-hidden">
+                    <div className="absolute top-0 left-0 w-full h-1 bg-blue-500"></div>
+                    <div className="flex justify-between items-start">
+                        <div>
+                            <h3 className="text-lg font-bold text-gray-900">Scheduled</h3>
+                            <p className="text-3xl font-bold mt-2">{stats.scheduled}</p>
+                        </div>
+                        <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center">
+                            <FaCalendarAlt className="text-blue-500 w-4 h-4" />
+                        </div>
+                    </div>
+                </div>
+                <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-200 relative overflow-hidden">
+                    <div className="absolute top-0 left-0 w-full h-1 bg-red-500"></div>
+                    <div className="flex justify-between items-start">
+                        <div>
+                            <h3 className="text-lg font-bold text-gray-900">Overdue</h3>
+                            <p className="text-3xl font-bold mt-2">{stats.overdue}</p>
+                        </div>
+                        <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
+                            <FaWrench className="text-gray-500 w-4 h-4" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+
+            {/* Toolbar */}
+            <div className="flex gap-3">
+                <div className="relative flex-1 max-w-sm">
+                    <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <input
+                        type="text"
+                        placeholder="Search..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                    />
+                </div>
+                <button className="px-4 py-2 bg-white border border-gray-200 rounded-lg text-gray-600 font-medium flex items-center gap-2 hover:bg-gray-50">
+                    <FaFilter className="w-3 h-3" />
+                    Filter
+                </button>
+                <div className="flex-1"></div>
+                <button
+                    onClick={onAddRecord}
+                    className="px-4 py-2 bg-blue-600 text-white rounded-lg font-semibold flex items-center gap-2 hover:bg-blue-700"
+                >
+                    <FaPlus className="w-3 h-3" />
+                    Add Record
+                </button>
+            </div>
+
+
+            {/* Records Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {filteredRecords.map((record) => {
+                    const color = getStatusColor(record.status!);
+                    const borderClass = {
+                        green: 'border-l-green-500',
+                        blue: 'border-l-blue-500',
+                        red: 'border-l-red-500',
+                        gray: 'border-l-gray-500',
+                    }[color];
+
+
+                    const badgeClass = {
+                        green: 'bg-green-500 text-white',
+                        blue: 'bg-blue-500 text-white',
+                        red: 'bg-red-500 text-white',
+                        gray: 'bg-gray-500 text-white',
+                    }[color];
+
+
+                    return (
+                        <div key={record.id} className={`bg-white rounded-lg shadow-sm border border-gray-200 border-l-4 p-5 ${borderClass}`}>
+                            <div className="flex justify-between items-start mb-4">
+                                <div className="flex items-center gap-3">
+                                    <h3 className="text-xl font-bold text-gray-900">{record.type}</h3>
+                                    <span className={`px-3 py-1 rounded-full text-xs font-semibold ${badgeClass}`}>
+                                        {record.status}
+                                    </span>
+                                </div>
+                                <button
+                                    onClick={() => onViewRecord(record)}
+                                    className="px-3 py-1.5 border border-gray-300 rounded text-sm font-semibold text-gray-700 hover:bg-gray-50 flex items-center gap-2"
+                                >
+                                    <FaEye className="w-3 h-3" />
+                                    View
+                                </button>
+                            </div>
+
+
+                            <div className="space-y-1 mb-6">
+                                <p className="text-gray-900 font-medium">Maintenance ID: {record.id}</p>
+                                <p className="text-gray-900 font-medium">Vehicle: {record.vehicleName} - {record.licensePlate}</p>
+                            </div>
+
+
+                            <div className="grid grid-cols-4 gap-4 text-sm">
+                                <div>
+                                    <p className="text-gray-500 text-xs mb-1">Schedule Date:</p>
+                                    <p className="font-semibold text-gray-900">{record.scheduledDate}</p>
+                                </div>
+                                <div>
+                                    <p className="text-gray-500 text-xs mb-1">Date Performed:</p>
+                                    <p className="font-semibold text-gray-900">{record.datePerformed}</p>
+                                </div>
+                                <div>
+                                    <p className="text-gray-500 text-xs mb-1">Performed By:</p>
+                                    <p className="font-semibold text-gray-900">{record.performedBy}</p>
+                                </div>
+                                <div>
+                                    <p className="text-gray-500 text-xs mb-1">Cost:</p>
+                                    <p className="font-semibold text-gray-900">{record.cost}</p>
+                                </div>
+                            </div>
+                        </div>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}
+
+
+
+
+
+
+// View Maintenance Modal
+function ViewMaintenanceModal({ record, onClose, onEdit }: { record: MaintenanceRecord; onClose: () => void; onEdit: () => void }) {
+
+
+    const getStatusColor = (status: string) => {
+        switch (status) {
+            case 'Completed': return 'green';
+            case 'Scheduled': return 'blue';
+            case 'Overdue': return 'red';
+            default: return 'gray';
+        }
+    };
+
+
+    const color = getStatusColor(record.status!);
+    const badgeClass = {
+        green: 'bg-green-500 text-white',
+        blue: 'bg-blue-500 text-white',
+        red: 'bg-red-500 text-white',
+        gray: 'bg-gray-500 text-white',
+    }[color];
+
+
+    const labelStyle = "block text-sm font-bold text-gray-700 mb-1";
+    const valueStyle = "w-full px-4 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-900 shadow-sm";
+
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose}></div>
+            <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden animate-[fadeInScale_0.3s_ease-out]">
+                {/* Header */}
+                <div className="px-8 py-6 flex items-center justify-between border-b border-gray-100">
+                    <div>
+                        <h2 className="text-2xl font-bold text-gray-900">Maintenance Record Details</h2>
+                        <p className="text-lg font-bold text-gray-900 mt-1">#{record.id}</p>
+                    </div>
+                    <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
+                        <FaTimes className="w-6 h-6 text-gray-500" />
+                    </button>
+                </div>
+
+
+                <div className="p-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {/* Vehicle */}
+                    <div>
+                        <label className={labelStyle}>Vehicle</label>
+                        <div className={valueStyle}>{record.vehicleName} - {record.licensePlate}</div>
+                    </div>
+
+
+                    {/* Service Type */}
+                    <div>
+                        <label className={labelStyle}>Service Type</label>
+                        <div className={valueStyle}>{record.type}</div>
+                    </div>
+
+
+                    {/* Date Performed */}
+                    <div>
+                        <label className={labelStyle}>Date Performed</label>
+                        <div className={valueStyle}>{record.datePerformed}</div>
+                    </div>
+
+
+                    {/* Scheduled Date */}
+                    <div>
+                        <label className={labelStyle}>Scheduled Date</label>
+                        <div className={valueStyle}>{record.scheduledDate}</div>
+                    </div>
+
+
+                    {/* Cost */}
+                    <div>
+                        <label className={labelStyle}>Cost</label>
+                        <div className={valueStyle}>{record.cost.replace('₱ ', '')}</div>
+                    </div>
+
+
+                    {/* Status */}
+                    <div>
+                        <label className={labelStyle}>Status</label>
+                        <div className="flex items-center">
+                            <span className={`inline-block px-4 py-1.5 rounded-full text-sm font-semibold ${badgeClass}`}>
+                                {record.status}
+                            </span>
+                        </div>
+                    </div>
+
+
+                    {/* Description */}
+                    <div className="md:col-span-1">
+                        <label className={labelStyle}>Description</label>
+                        <div className={`${valueStyle} h-auto min-h-[42px]`}>{record.description}</div>
+                    </div>
+
+
+                    {/* Performed By */}
+                    <div>
+                        <label className={labelStyle}>Performed by</label>
+                        <div className={valueStyle}>{record.performedBy}</div>
+                    </div>
+                </div>
+
+
+                {/* Footer */}
+                <div className="px-8 py-6 bg-white border-t border-gray-100 flex justify-end gap-3">
+                    <button
+                        onClick={onClose}
+                        className="px-6 py-2.5 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700 transition-colors shadow-sm"
+                    >
+                        Close
+                    </button>
+                    <button
+                        onClick={onEdit}
+                        className="px-6 py-2.5 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition-colors shadow-sm"
+                    >
+                        Edit
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+
+// View Vehicle Modal
+function ViewVehicleModal({ vehicle, onClose, onEdit }: { vehicle: VehicleData; onClose: () => void; onEdit: () => void }) {
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose}></div>
+            <div className="relative bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-[fadeInScale_0.3s_ease-out]">
+                {/* Header */}
+                <div className="px-6 py-5 flex items-center justify-between border-b border-gray-100">
+                    <h2 className="text-xl font-bold text-gray-900">Vehicle Information | #{vehicle.id}</h2>
+                    <button onClick={onClose} className="p-2 bg-gray-100 rounded-full text-gray-500 hover:bg-gray-200 transition-colors">
+                        <FaTimes className="w-4 h-4" />
+                    </button>
+                </div>
+
+
+                <div className="p-6 space-y-6 max-h-[80vh] overflow-y-auto">
+                    {/* Top Section */}
+                    <div className="flex gap-4 items-start">
+                        <div className="w-32 h-24 bg-gray-100 rounded-xl overflow-hidden shrink-0 border border-gray-200">
+                            {/* Placeholder Check for Image */}
+                            <div className="w-full h-full flex items-center justify-center bg-gray-50">
+                                <FaCar className="w-8 h-8 text-gray-300" />
+                            </div>
+                        </div>
+                        <div className="flex-1 space-y-1">
+                            <h3 className="font-bold text-gray-900">{vehicle.brand} {vehicle.model} {vehicle.year}</h3>
+                            <p className="text-sm text-gray-600">Plate Number: <span className="font-semibold text-gray-900">{vehicle.licensePlate}</span></p>
+                            <div className="pt-1">
+                                <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-bold uppercase border ${VEHICLE_STATUS_STYLES[vehicle.status]}`}>
+                                    {vehicle.status}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+
+                    <hr className="border-gray-100" />
+
+
+                    {/* Basic Information */}
+                    <div>
+                        <h4 className="text-base font-bold text-gray-900 mb-3">Basic Information</h4>
+                        <div className="space-y-2 text-sm">
+                            <div className="flex justify-between"><span className="text-gray-500">Brand</span><span className="font-medium text-gray-900">{vehicle.brand}</span></div>
+                            <div className="flex justify-between"><span className="text-gray-500">Model</span><span className="font-medium text-gray-900">{vehicle.model}</span></div>
+                            <div className="flex justify-between"><span className="text-gray-500">Year</span><span className="font-medium text-gray-900">{vehicle.year}</span></div>
+                            <div className="flex justify-between"><span className="text-gray-500">Mileage</span><span className="font-medium text-gray-900">{vehicle.mileage}</span></div>
+                            <div className="flex justify-between"><span className="text-gray-500">Transmission</span><span className="font-medium text-gray-900">{vehicle.transmission}</span></div>
+                            <div className="flex justify-between"><span className="text-gray-500">Fuel Type</span><span className="font-medium text-gray-900">{vehicle.fuelType}</span></div>
+                            <div className="flex justify-between"><span className="text-gray-500">Capacity</span><span className="font-medium text-gray-900">{vehicle.capacity}</span></div>
+                        </div>
+                    </div>
+
+
+                    <hr className="border-gray-100" />
+
+
+                    {/* Booking Statistics */}
+                    <div>
+                        <h4 className="text-base font-bold text-gray-900 mb-3">Booking Statistics</h4>
+                        <div className="space-y-2 text-sm">
+                            <div className="flex justify-between"><span className="text-gray-500">Total Bookings</span><span className="font-medium text-gray-900">{vehicle.totalBookings || 0}</span></div>
+                            <div className="flex justify-between"><span className="text-gray-500">Upcoming Bookings</span><span className="font-medium text-gray-900">{vehicle.upcomingBookings || 0}</span></div>
+                            <div className="flex justify-between"><span className="text-gray-500">Completed Bookings</span><span className="font-medium text-gray-900">{vehicle.completedBookings || 0}</span></div>
+                            <div className="flex justify-between"><span className="text-gray-500">Cancellations</span><span className="font-medium text-gray-900">{vehicle.cancellations || 0}</span></div>
+                            <div className="flex justify-between"><span className="text-gray-500">Daily Rate</span><span className="font-medium text-gray-900">₱ {vehicle.dailyRate?.toLocaleString()}</span></div>
+                            <div className="flex justify-between"><span className="text-gray-500">Total Sales Generated</span><span className="font-medium text-gray-900">₱ {vehicle.totalSales?.toLocaleString()}</span></div>
+                        </div>
+                    </div>
+                </div>
+
+
+                {/* Footer Actions */}
+                <div className="bg-gray-50 px-6 py-4 flex items-center justify-end gap-3 border-t border-gray-100">
+                    <button className="px-4 py-2 bg-gray-500 text-white text-sm font-semibold rounded-lg hover:bg-gray-600 transition-colors">
+                        Maintenance History
+                    </button>
+                    <button onClick={onEdit} className="px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-colors">
+                        Edit
+                    </button>
+                    <button onClick={onClose} className="px-4 py-2 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition-colors">
+                        Close
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+
+// Add / Edit Vehicle Modal
+function AddVehicleModal({ vehicle, onClose, onSuccess }: { vehicle?: VehicleData | null; onClose: () => void; onSuccess: () => void }) {
+    // Defaults or Existing Data
+    const [brand, setBrand] = useState(vehicle?.brand || '');
+    const [model, setModel] = useState(vehicle?.model || '');
+    const [year, setYear] = useState(vehicle?.year ? String(vehicle.year) : '');
+    const [licensePlate, setLicensePlate] = useState(vehicle?.licensePlate || '');
+    const [mileage, setMileage] = useState(vehicle?.mileage || '');
+    const [status, setStatus] = useState(vehicle?.status || '');
+    const [transmission, setTransmission] = useState(vehicle?.transmission || '');
+    const [fuelType, setFuelType] = useState(vehicle?.fuelType || '');
+    const [capacity, setCapacity] = useState(vehicle?.capacity || '');
+    const [dailyRate, setDailyRate] = useState(vehicle?.dailyRate ? String(vehicle.dailyRate) : '');
+
+
+    const isEditing = !!vehicle;
+
+
+    const inputStyle = "w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500/20 focus:border-green-500 transition-all";
+    const labelStyle = "block text-sm font-semibold text-gray-900 mb-1.5";
+
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose}></div>
+            <div className="relative bg-white rounded-3xl shadow-2xl w-full max-w-4xl overflow-hidden animate-[fadeInScale_0.3s_ease-out]">
+                {/* Header */}
+                <div className="px-8 py-6 border-b border-gray-100 flex items-center justify-between">
+                    <h2 className="text-2xl font-bold text-gray-900">{isEditing ? 'Edit Vehicle' : 'Add New Vehicle'}</h2>
+                    <button onClick={onClose} className="p-2 bg-gray-100 rounded-full text-gray-500 hover:bg-gray-200 transition-colors">
+                        <FaTimes className="w-5 h-5" />
+                    </button>
+                </div>
+
+
+                <div className="p-8 grid grid-cols-1 md:grid-cols-12 gap-8">
+                    {/* Left Column: Photo Upload */}
+                    <div className="md:col-span-4">
+                        <div className="w-full aspect-[4/3] bg-gray-50 border-2 border-dashed border-gray-300 rounded-2xl flex flex-col items-center justify-center cursor-pointer hover:bg-gray-100 hover:border-gray-400 transition-all group">
+                            <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm mb-3 group-hover:scale-110 transition-transform">
+                                <FaCamera className="w-6 h-6 text-gray-400" />
+                            </div>
+                            <p className="text-sm font-semibold text-gray-900">Upload car photo</p>
+                            <p className="text-xs text-gray-500 mt-1">Maximum size: 50MB</p>
+                        </div>
+                    </div>
+
+
+                    {/* Right Column: Form Fields */}
+                    <div className="md:col-span-8 space-y-5">
+                        <div className="grid grid-cols-2 gap-5">
+                            <div>
+                                <label className={labelStyle}>Brand</label>
+                                <input type="text" placeholder="Enter vehicle brand" value={brand} onChange={e => setBrand(e.target.value)} className={inputStyle} />
+                            </div>
+                            <div>
+                                <label className={labelStyle}>Model</label>
+                                <input type="text" placeholder="Enter vehicle model" value={model} onChange={e => setModel(e.target.value)} className={inputStyle} />
+                            </div>
+                        </div>
+
+
+                        <div className="grid grid-cols-2 gap-5">
+                            <div>
+                                <label className={labelStyle}>Year</label>
+                                <input type="text" placeholder="Enter year of manufacture" value={year} onChange={e => setYear(e.target.value)} className={inputStyle} />
+                            </div>
+                            <div>
+                                <label className={labelStyle}>License Plate</label>
+                                <input type="text" placeholder="Enter license plate number" value={licensePlate} onChange={e => setLicensePlate(e.target.value)} className={inputStyle} />
+                            </div>
+                        </div>
+
+
+                        <div className="grid grid-cols-2 gap-5">
+                            <div>
+                                <label className={labelStyle}>Mileage</label>
+                                <input type="text" placeholder="Enter mileage" value={mileage} onChange={e => setMileage(e.target.value)} className={inputStyle} />
+                            </div>
+                            <div>
+                                <label className={labelStyle}>Transmission</label>
+                                <select value={transmission} onChange={e => setTransmission(e.target.value)} className={inputStyle}>
+                                    <option value="">Select transmission</option>
+                                    <option value="Automatic">Automatic</option>
+                                    <option value="Manual">Manual</option>
+                                    <option value="CVT">CVT</option>
+                                </select>
+                            </div>
+                        </div>
+
+
+                        <div className="grid grid-cols-2 gap-5">
+                            <div>
+                                <label className={labelStyle}>Fuel Type</label>
+                                <select value={fuelType} onChange={e => setFuelType(e.target.value)} className={inputStyle}>
+                                    <option value="">Select fuel type</option>
+                                    <option value="Gasoline">Gasoline</option>
+                                    <option value="Diesel">Diesel</option>
+                                    <option value="Electric">Electric</option>
+                                    <option value="Hybrid">Hybrid</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className={labelStyle}>Capacity</label>
+                                <select value={capacity} onChange={e => setCapacity(e.target.value)} className={inputStyle}>
+                                    <option value="">Select capacity</option>
+                                    <option value="2 seater">2 seater</option>
+                                    <option value="4 seater">4 seater</option>
+                                    <option value="5 seater">5 seater</option>
+                                    <option value="7 seater">7 seater</option>
+                                    <option value="8+ seater">8+ seater</option>
+                                </select>
+                            </div>
+                        </div>
+
+
+                        <div className="grid grid-cols-2 gap-5">
+                            <div>
+                                <label className={labelStyle}>Status</label>
+                                <select value={status} onChange={e => setStatus(e.target.value)} className={inputStyle}>
+                                    <option value="">Select status</option>
+                                    <option value="Available">Available</option>
+                                    <option value="Unavailable">Unavailable</option>
+                                    <option value="Maintenance">Maintenance</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className={labelStyle}>Daily Rate</label>
+                                <input type="text" placeholder="Set daily rental rate" value={dailyRate} onChange={e => setDailyRate(e.target.value)} className={inputStyle} />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+
+                {/* Footer Buttons */}
+                <div className="px-8 py-6 bg-gray-50 border-t border-gray-100 flex justify-end gap-3">
+                    <button onClick={onClose} className="px-6 py-2.5 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition-colors shadow-sm">
+                        Cancel
+                    </button>
+                    <button onClick={onSuccess} className="px-6 py-2.5 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-sm">
+                        {isEditing ? 'Update Vehicle' : 'Add Vehicle'}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+
+// Success Modal
+function SuccessModal({ message, onClose }: { message: string; onClose: () => void }) {
+    useEffect(() => {
+        const timer = setTimeout(onClose, 3000);
+        return () => clearTimeout(timer);
+    }, [onClose]);
+
+
+    return (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center">
+            <div className="absolute inset-0 bg-black/30" onClick={onClose}></div>
+            <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 p-8 text-center animate-[fadeInScale_0.3s_ease-out]">
+                <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <FaCheckCircle className="w-8 h-8 text-green-500" />
+                </div>
+                <h3 className="text-lg font-bold text-gray-900 mb-1">Operation Completed</h3>
+                <p className="text-sm text-gray-500 mb-5">{message}</p>
+                <button
+                    onClick={onClose}
+                    className="px-6 py-2.5 bg-gray-900 text-white text-sm font-semibold rounded-lg hover:bg-gray-800 transition-colors"
+                >
+                    Done
+                </button>
+            </div>
+        </div>
+    );
+}
+
+
+// Add / Edit Maintenance Modal
+function AddMaintenanceModal({ preselectedVehicleId, existingRecord, onClose, onSuccess }: { preselectedVehicleId?: string; existingRecord?: MaintenanceRecord | null; onClose: () => void; onSuccess: () => void }) {
+    // Defaults or Existing Data
+    const [vehicleId, setVehicleId] = useState(existingRecord?.vehicleId || preselectedVehicleId || '');
+    const [vehicleName, setVehicleName] = useState(existingRecord?.vehicleName || ''); // ideally this should update when vehicleId changes if we had a lookup
+    const [licensePlate, setLicensePlate] = useState(existingRecord?.licensePlate || '');
+    const [type, setType] = useState(existingRecord?.type || '');
+    const [status, setStatus] = useState(existingRecord?.status || 'Scheduled');
+    const [description, setDescription] = useState(existingRecord?.description || '');
+    const [scheduledDate, setScheduledDate] = useState(existingRecord?.scheduledDate || '');
+    const [datePerformed, setDatePerformed] = useState(existingRecord?.datePerformed || '');
+    const [cost, setCost] = useState(existingRecord?.cost || '');
+    const [performedBy, setPerformedBy] = useState(existingRecord?.performedBy || '');
+
+
+    const isEditing = !!existingRecord;
+    const inputStyle = "w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all";
+    const labelStyle = "block text-sm font-semibold text-gray-900 mb-1.5";
+
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose}></div>
+            <div className="relative bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden animate-[fadeInScale_0.3s_ease-out]">
+                {/* Header */}
+                <div className="px-8 py-6 border-b border-gray-100 flex items-center justify-between">
+                    <h2 className="text-2xl font-bold text-gray-900">{isEditing ? 'Edit Maintenance Record' : 'Add Maintenance Record'}</h2>
+                    <button onClick={onClose} className="p-2 bg-gray-100 rounded-full text-gray-500 hover:bg-gray-200 transition-colors">
+                        <FaTimes className="w-5 h-5" />
+                    </button>
+                </div>
+
+
+                <div className="p-8 space-y-5 max-h-[70vh] overflow-y-auto">
+                    <div className="grid grid-cols-2 gap-5">
+                        {/* TODO: In a real app, this would be a select dropdown of vehicles */}
+                        <div>
+                            <label className={labelStyle}>Vehicle ID</label>
+                            <input type="text" placeholder="V001" value={vehicleId} onChange={e => setVehicleId(e.target.value)} className={inputStyle} readOnly={!!preselectedVehicleId} />
+                        </div>
+                        <div>
+                            <label className={labelStyle}>Type</label>
+                            <select value={type} onChange={e => setType(e.target.value)} className={inputStyle}>
+                                <option value="">Select type</option>
+                                <option value="Oil Change">Oil Change</option>
+                                <option value="Tire Rotation">Tire Rotation</option>
+                                <option value="Inspection">Inspection</option>
+                                <option value="Repair">Repair</option>
+                            </select>
+                        </div>
+                    </div>
+
+
+                    <div className="grid grid-cols-2 gap-5">
+                        <div>
+                            <label className={labelStyle}>Vehicle Name</label>
+                            <input type="text" placeholder="Toyota Vios" value={vehicleName} onChange={e => setVehicleName(e.target.value)} className={inputStyle} />
+                        </div>
+                        <div>
+                            <label className={labelStyle}>License Plate</label>
+                            <input type="text" placeholder="ABC 1234" value={licensePlate} onChange={e => setLicensePlate(e.target.value)} className={inputStyle} />
+                        </div>
+                    </div>
+
+
+
+
+                    <div>
+                        <label className={labelStyle}>Description</label>
+                        <textarea
+                            rows={3}
+                            placeholder="Describe the maintenance..."
+                            value={description}
+                            onChange={e => setDescription(e.target.value)}
+                            className={inputStyle}
+                        />
+                    </div>
+
+
+                    <div className="grid grid-cols-2 gap-5">
+                        <div>
+                            <label className={labelStyle}>Status</label>
+                            <select value={status} onChange={e => setStatus(e.target.value)} className={inputStyle}>
+                                <option value="Scheduled">Scheduled</option>
+                                <option value="Completed">Completed</option>
+                                <option value="Overdue">Overdue</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className={labelStyle}>Cost</label>
+                            <input type="text" placeholder="e.g. 4000" value={cost} onChange={e => setCost(e.target.value)} className={inputStyle} />
+                        </div>
+                    </div>
+
+
+                    <div className="grid grid-cols-2 gap-5">
+                        <div>
+                            <label className={labelStyle}>Scheduled Date</label>
+                            <input type="date" value={scheduledDate} onChange={e => setScheduledDate(e.target.value)} className={inputStyle} />
+                        </div>
+                        <div>
+                            <label className={labelStyle}>Date Performed</label>
+                            <input type="date" value={datePerformed} onChange={e => setDatePerformed(e.target.value)} className={inputStyle} />
+                        </div>
+                    </div>
+
+
+                    <div>
+                        <label className={labelStyle}>Performed By</label>
+                        <input type="text" placeholder="Service Center Name" value={performedBy} onChange={e => setPerformedBy(e.target.value)} className={inputStyle} />
+                    </div>
+                </div>
+
+
+                {/* Footer Buttons */}
+                <div className="px-8 py-6 bg-gray-50 border-t border-gray-100 flex justify-end gap-3">
+                    <button onClick={onClose} className="px-6 py-2.5 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition-colors shadow-sm">
+                        Cancel
+                    </button>
+                    <button onClick={onSuccess} className="px-6 py-2.5 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-sm">
+                        {isEditing ? 'Update Record' : 'Add Record'}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+
