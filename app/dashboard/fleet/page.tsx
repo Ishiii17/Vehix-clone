@@ -144,6 +144,34 @@ const VEHICLES = [
 ];
 
 
+const INSPECTIONS = [
+    {
+        id: 'INSP-001',
+        vehicleId: 'V001',
+        vehicleName: 'Toyota Vios',
+        licensePlate: 'ABC 1234',
+        inspectionDate: 'August 01, 2025',
+        inspectedBy: 'Kenneth Cantillas',
+        status: 'Passed',
+        damages: 'None',
+        condition: 'Good',
+        comments: 'Vehicle is generally in good condition',
+    },
+    {
+        id: 'INSP-002',
+        vehicleId: 'V002',
+        vehicleName: 'Toyota Vios',
+        licensePlate: 'ABC 1234',
+        inspectionDate: '',
+        inspectedBy: '',
+        status: 'Pending',
+        damages: 'None',
+        condition: 'Good',
+        comments: 'Vehicle is generally in good condition',
+    },
+];
+
+
 const MAINTENANCE_RECORDS = [
     {
         id: 'MAINT-004',
@@ -220,6 +248,7 @@ const VEHICLE_ACTION_STYLES: Record<string, string> = {
 
 type VehicleData = typeof VEHICLES[number];
 type MaintenanceRecord = typeof MAINTENANCE_RECORDS[number];
+type InspectionRecord = typeof INSPECTIONS[number];
 
 
 export default function FleetPage() {
@@ -232,6 +261,10 @@ export default function FleetPage() {
     const [showAddMaintenance, setShowAddMaintenance] = useState(false);
     const [editRecord, setEditRecord] = useState<MaintenanceRecord | null>(null);
     const [viewRecord, setViewRecord] = useState<MaintenanceRecord | null>(null);
+    const [viewInspection, setViewInspection] = useState<InspectionRecord | null>(null);
+    const [editInspection, setEditInspection] = useState<InspectionRecord | null>(null);
+    const [changeStatusVehicle, setChangeStatusVehicle] = useState<VehicleData | null>(null);
+    const [showAddInspection, setShowAddInspection] = useState(false);
     const [successMessage, setSuccessMessage] = useState('');
 
 
@@ -342,11 +375,11 @@ export default function FleetPage() {
                     onMaintenanceVehicle={setMaintenanceVehicle}
                 />
             ) : activeTab === 'inspections' ? (
-                <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-12 text-center">
-                    <FaEye className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-                    <h3 className="text-lg font-semibold text-gray-500">Vehicle Inspections</h3>
-                    <p className="text-sm text-gray-400 mt-1">Inspection records will appear here.</p>
-                </div>
+                <VehicleInspectionsTab
+                    onViewInspection={setViewInspection}
+                    onChangeStatus={setChangeStatusVehicle}
+                    onAddInspection={() => setShowAddInspection(true)}
+                />
             ) : (
                 <MaintenanceRecordsTab
                     onAddRecord={() => setShowAddMaintenance(true)}
@@ -406,6 +439,60 @@ export default function FleetPage() {
                         setShowAddMaintenance(false);
                         setEditRecord(null);
                         showSuccess(editRecord ? 'Maintenance record updated successfully' : 'Maintenance record created successfully');
+                    }}
+                />
+            )}
+
+
+            {/* Change Vehicle Status Modal */}
+            {changeStatusVehicle && (
+                <ChangeVehicleStatusModal
+                    vehicle={changeStatusVehicle}
+                    onClose={() => setChangeStatusVehicle(null)}
+                    onConfirm={(newStatus) => {
+                        setChangeStatusVehicle(null);
+                        showSuccess(`Vehicle status changed to ${newStatus}`);
+                    }}
+                />
+            )}
+
+
+            {/* View Inspection Modal */}
+            {viewInspection && (
+                <ViewInspectionModal
+                    inspection={viewInspection}
+                    onClose={() => setViewInspection(null)}
+                    onEdit={() => {
+                        setEditInspection(viewInspection);
+                        setViewInspection(null);
+                    }}
+                />
+            )}
+
+
+            {/* Edit Inspection Modal */}
+            {editInspection && (
+                <EditInspectionModal
+                    inspection={editInspection}
+                    onClose={() => setEditInspection(null)}
+                    onSave={() => {
+                        setEditInspection(null);
+                        showSuccess('Inspection details updated successfully');
+                    }}
+                />
+            )}
+
+
+            {/* Add New Inspection Modal */}
+            {showAddInspection && (
+                <AddInspectionModal
+                    onClose={() => setShowAddInspection(false)}
+                    onReject={() => {
+                        setShowAddInspection(false);
+                    }}
+                    onApprove={() => {
+                        setShowAddInspection(false);
+                        showSuccess('Inspection approved successfully');
                     }}
                 />
             )}
@@ -1242,3 +1329,571 @@ function AddMaintenanceModal({ preselectedVehicleId, existingRecord, onClose, on
 }
 
 
+// Vehicle Inspections Tab
+function VehicleInspectionsTab({ onViewInspection, onChangeStatus, onAddInspection }: { onViewInspection: (i: InspectionRecord) => void; onChangeStatus: (v: VehicleData) => void; onAddInspection: () => void }) {
+    const [searchQuery, setSearchQuery] = useState('');
+
+
+    const filteredInspections = INSPECTIONS.filter(i =>
+        i.vehicleName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        i.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        i.licensePlate.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+
+
+    const getStatusStyle = (status: string) => {
+        switch (status) {
+            case 'Passed': return 'bg-green-500 text-white';
+            case 'Pending': return 'bg-[#6b4c3b] text-white';
+            case 'Failed': return 'bg-red-500 text-white';
+            default: return 'bg-gray-500 text-white';
+        }
+    };
+
+
+    const getBorderStyle = (status: string) => {
+        switch (status) {
+            case 'Passed': return 'border-l-green-500';
+            case 'Pending': return 'border-l-[#6b4c3b]';
+            case 'Failed': return 'border-l-red-500';
+            default: return 'border-l-gray-500';
+        }
+    };
+
+
+    return (
+        <div className="space-y-4">
+            {/* Toolbar */}
+            <div className="flex items-center gap-3">
+                <div className="relative w-72">
+                    <FaSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <input
+                        type="text"
+                        placeholder="Search..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-400 transition-all"
+                    />
+                </div>
+                <button className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-50 transition-all">
+                    <FaFilter className="w-3.5 h-3.5" />
+                    Filter
+                </button>
+                <div className="flex-1"></div>
+                <button
+                    onClick={onAddInspection}
+                    className="flex items-center gap-2 px-4 py-2.5 bg-red-600 rounded-xl text-sm font-semibold text-white hover:bg-red-700 transition-all shadow-sm"
+                >
+                    <FaPlus className="w-3 h-3" />
+                    Add New Inspection
+                </button>
+            </div>
+
+
+            {/* Inspection Cards Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {filteredInspections.map((inspection) => (
+                    <div key={inspection.id} className={`bg-white rounded-lg shadow-sm border border-gray-200 border-l-4 p-5 ${getBorderStyle(inspection.status)}`}>
+                        <div className="flex justify-between items-start mb-1">
+                            <div>
+                                <h3 className="text-xl font-bold text-gray-900">{inspection.vehicleName} - {inspection.licensePlate}</h3>
+                                <p className="text-sm font-medium text-gray-700">Inspection ID: {inspection.id}</p>
+                            </div>
+                            <button
+                                onClick={() => onViewInspection(inspection)}
+                                className="px-3 py-1.5 border border-gray-300 rounded text-sm font-semibold text-gray-700 hover:bg-gray-50 flex items-center gap-2"
+                            >
+                                <FaEye className="w-3 h-3" />
+                                View
+                            </button>
+                        </div>
+
+
+                        <div className="space-y-1 mt-4">
+                            <p className="text-sm text-gray-700"><span className="font-semibold">Inspection Date:</span> {inspection.inspectionDate || '\u2014'}</p>
+                            <p className="text-sm text-gray-700"><span className="font-semibold">Inspected by:</span> {inspection.inspectedBy || '\u2014'}</p>
+                        </div>
+
+
+                        <div className="mt-3 space-y-1">
+                            <div className="flex items-center gap-2">
+                                <span className="text-sm font-semibold text-gray-700">Status:</span>
+                                <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${getStatusStyle(inspection.status)}`}>
+                                    {inspection.status}
+                                </span>
+                            </div>
+                            <p className="text-sm text-gray-700"><span className="font-semibold">Damages:</span> {inspection.damages}</p>
+                            <p className="text-sm text-gray-700"><span className="font-semibold">Condition:</span> {inspection.condition}</p>
+                        </div>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+
+// Change Vehicle Status Modal
+function ChangeVehicleStatusModal({ vehicle, onClose, onConfirm }: { vehicle: VehicleData; onClose: () => void; onConfirm: (newStatus: string) => void }) {
+    const [newStatus, setNewStatus] = useState('');
+
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose}></div>
+            <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden animate-[fadeInScale_0.3s_ease-out] border-2 border-gray-900">
+                {/* Header */}
+                <div className="px-8 py-6 flex items-center justify-between">
+                    <div>
+                        <h2 className="text-2xl font-bold text-gray-900">Change Vehicle Status</h2>
+                        <p className="text-lg font-bold text-gray-900 mt-1">#{vehicle.id}</p>
+                    </div>
+                    <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
+                        <FaTimes className="w-6 h-6 text-gray-500" />
+                    </button>
+                </div>
+
+
+                <div className="px-8 pb-8 space-y-6">
+                    {/* Vehicle & Current Status */}
+                    <div className="grid grid-cols-2 gap-6">
+                        <div>
+                            <label className="block text-sm font-bold text-gray-700 mb-1.5">Vehicle</label>
+                            <div className="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-900">
+                                {vehicle.brand} {vehicle.model.toUpperCase()} - {vehicle.year} - {vehicle.licensePlate}
+                            </div>
+                        </div>
+                        <div>
+                            <label className="block text-sm font-bold text-gray-700 mb-1.5">Current Status</label>
+                            <div className="pt-1">
+                                <span className={`inline-block px-4 py-1.5 rounded-full text-sm font-bold ${VEHICLE_STATUS_STYLES[vehicle.status]}`}>
+                                    {vehicle.status}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+
+                    {/* Select New Status */}
+                    <div>
+                        <label className="block text-sm font-bold text-gray-700 mb-1.5">Select new status</label>
+                        <select
+                            value={newStatus}
+                            onChange={(e) => setNewStatus(e.target.value)}
+                            className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                        >
+                            <option value="">Choose Status</option>
+                            <option value="Available">Available</option>
+                            <option value="Unavailable">Unavailable</option>
+                            <option value="Maintenance">Maintenance</option>
+                        </select>
+                    </div>
+                </div>
+
+
+                {/* Footer */}
+                <div className="px-8 py-6 flex justify-end gap-3">
+                    <button
+                        onClick={onClose}
+                        className="px-6 py-2.5 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700 transition-colors shadow-sm"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        onClick={() => newStatus && onConfirm(newStatus)}
+                        className="px-6 py-2.5 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-sm"
+                    >
+                        Confirm
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+
+// View Inspection Modal
+function ViewInspectionModal({ inspection, onClose, onEdit }: { inspection: InspectionRecord; onClose: () => void; onEdit: () => void }) {
+    const labelStyle = "block text-sm font-bold text-gray-700 mb-1";
+    const valueStyle = "w-full px-4 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-900 shadow-sm";
+
+
+    const getStatusStyle = (status: string) => {
+        switch (status) {
+            case 'Passed': return 'bg-green-500 text-white';
+            case 'Pending': return 'bg-[#6b4c3b] text-white';
+            case 'Failed': return 'bg-red-500 text-white';
+            default: return 'bg-gray-500 text-white';
+        }
+    };
+
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose}></div>
+            <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-xl overflow-hidden animate-[fadeInScale_0.3s_ease-out]">
+                {/* Header */}
+                <div className="px-8 py-6 flex items-center justify-between border-b border-gray-100">
+                    <div>
+                        <h2 className="text-2xl font-bold text-gray-900">Inspecting Details</h2>
+                        <p className="text-lg font-bold text-gray-900 mt-1">#{inspection.id}</p>
+                    </div>
+                    <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
+                        <FaTimes className="w-6 h-6 text-gray-500" />
+                    </button>
+                </div>
+
+
+                <div className="p-8 space-y-5 max-h-[70vh] overflow-y-auto">
+                    {/* Vehicle & Inspection Date */}
+                    <div className="grid grid-cols-2 gap-5">
+                        <div>
+                            <label className={labelStyle}>Vehicle</label>
+                            <div className={valueStyle}>{inspection.vehicleName} - {inspection.licensePlate}</div>
+                        </div>
+                        <div>
+                            <label className={labelStyle}>Inspection Date</label>
+                            <div className={valueStyle}>{inspection.inspectionDate || '\u2014'}</div>
+                        </div>
+                    </div>
+
+
+                    {/* Inspected By & Damages */}
+                    <div className="grid grid-cols-2 gap-5">
+                        <div>
+                            <label className={labelStyle}>Inspected by</label>
+                            <div className={valueStyle}>{inspection.inspectedBy || '\u2014'}</div>
+                        </div>
+                        <div>
+                            <label className={labelStyle}>Damages</label>
+                            <div className={valueStyle}>{inspection.damages}</div>
+                        </div>
+                    </div>
+
+
+                    {/* Condition & Status */}
+                    <div className="grid grid-cols-2 gap-5">
+                        <div>
+                            <label className={labelStyle}>Condition</label>
+                            <div className={valueStyle}>{inspection.condition}</div>
+                        </div>
+                        <div>
+                            <label className={labelStyle}>Status</label>
+                            <div className="pt-1">
+                                <span className={`inline-block px-4 py-1.5 rounded-full text-sm font-bold ${getStatusStyle(inspection.status)}`}>
+                                    {inspection.status}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+
+                    {/* Comments */}
+                    <div>
+                        <label className={labelStyle}>Comments</label>
+                        <div className={valueStyle}>{inspection.comments}</div>
+                    </div>
+
+
+                    {/* Photos */}
+                    <div>
+                        <h3 className="text-base font-bold text-gray-900 mb-3">Photos</h3>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div>
+                                <p className="text-sm font-semibold text-gray-700 mb-2">Before Inspection</p>
+                                <div className="w-full h-32 bg-gray-100 rounded-lg border border-gray-200 flex items-center justify-center">
+                                    <FaCamera className="w-8 h-8 text-gray-300" />
+                                </div>
+                            </div>
+                            <div>
+                                <p className="text-sm font-semibold text-gray-700 mb-2">After Inspection</p>
+                                <div className="w-full h-32 bg-gray-100 rounded-lg border border-gray-200 flex items-center justify-center">
+                                    <FaCamera className="w-8 h-8 text-gray-300" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+
+                {/* Footer */}
+                <div className="px-8 py-6 bg-white border-t border-gray-100 flex justify-end gap-3">
+                    <button
+                        onClick={onClose}
+                        className="px-6 py-2.5 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700 transition-colors shadow-sm"
+                    >
+                        Close
+                    </button>
+                    <button
+                        onClick={onEdit}
+                        className="px-6 py-2.5 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-sm"
+                    >
+                        Edit
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+
+// Edit Inspection Modal
+function EditInspectionModal({ inspection, onClose, onSave }: { inspection: InspectionRecord; onClose: () => void; onSave: () => void }) {
+    const [vehicle] = useState(`${inspection.vehicleName} - ${inspection.licensePlate}`);
+    const [inspectionDate, setInspectionDate] = useState(inspection.inspectionDate || '');
+    const [inspectedBy, setInspectedBy] = useState(inspection.inspectedBy || '');
+    const [damages, setDamages] = useState(inspection.damages || '');
+    const [condition, setCondition] = useState(inspection.condition || '');
+    const [status, setStatus] = useState(inspection.status || '');
+    const [comments, setComments] = useState(inspection.comments || '');
+
+
+    const inputStyle = "w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all";
+    const labelStyle = "block text-sm font-bold text-gray-700 mb-1.5";
+
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose}></div>
+            <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-xl overflow-hidden animate-[fadeInScale_0.3s_ease-out]">
+                {/* Header */}
+                <div className="px-8 py-6 flex items-center justify-between border-b border-gray-100">
+                    <div>
+                        <h2 className="text-2xl font-bold text-gray-900">Inspection Details</h2>
+                        <p className="text-lg font-bold text-gray-900 mt-1">#{inspection.id}</p>
+                    </div>
+                    <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
+                        <FaTimes className="w-6 h-6 text-gray-500" />
+                    </button>
+                </div>
+
+
+                <div className="p-8 space-y-5 max-h-[70vh] overflow-y-auto">
+                    {/* Vehicle & Inspection Date */}
+                    <div className="grid grid-cols-2 gap-5">
+                        <div>
+                            <label className={labelStyle}>Vehicle</label>
+                            <input type="text" value={vehicle} readOnly className={`${inputStyle} bg-gray-50`} />
+                        </div>
+                        <div>
+                            <label className={labelStyle}>Inspection Date</label>
+                            <input type="date" value={inspectionDate} onChange={e => setInspectionDate(e.target.value)} className={inputStyle} />
+                        </div>
+                    </div>
+
+
+                    {/* Inspected By & Damages */}
+                    <div className="grid grid-cols-2 gap-5">
+                        <div>
+                            <label className={labelStyle}>Inspected by</label>
+                            <input type="text" value={inspectedBy} onChange={e => setInspectedBy(e.target.value)} className={inputStyle} />
+                        </div>
+                        <div>
+                            <label className={labelStyle}>Damages</label>
+                            <input type="text" value={damages} onChange={e => setDamages(e.target.value)} className={inputStyle} />
+                        </div>
+                    </div>
+
+
+                    {/* Condition & Status */}
+                    <div className="grid grid-cols-2 gap-5">
+                        <div>
+                            <label className={labelStyle}>Condition</label>
+                            <select value={condition} onChange={e => setCondition(e.target.value)} className={inputStyle}>
+                                <option value="Good">Good</option>
+                                <option value="Fair">Fair</option>
+                                <option value="Poor">Poor</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className={labelStyle}>Status</label>
+                            <select value={status} onChange={e => setStatus(e.target.value)} className={inputStyle}>
+                                <option value="Passed">Passed</option>
+                                <option value="Pending">Pending</option>
+                                <option value="Failed">Failed</option>
+                            </select>
+                        </div>
+                    </div>
+
+
+                    {/* Comments */}
+                    <div>
+                        <label className={labelStyle}>Comments</label>
+                        <input type="text" value={comments} onChange={e => setComments(e.target.value)} className={inputStyle} />
+                    </div>
+
+
+                    {/* Photos */}
+                    <div>
+                        <h3 className="text-base font-bold text-gray-900 mb-3">Photos</h3>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div>
+                                <p className="text-sm font-semibold text-gray-700 mb-2">Before Inspection</p>
+                                <div className="w-full h-28 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center cursor-pointer hover:bg-gray-50 transition-colors">
+                                    <p className="text-xs text-gray-500">Drop your files here or <span className="text-red-500 font-semibold">browse</span></p>
+                                    <p className="text-xs text-gray-400 mt-1">Maximum size: 50MB</p>
+                                </div>
+                            </div>
+                            <div>
+                                <p className="text-sm font-semibold text-gray-700 mb-2">After Inspection</p>
+                                <div className="w-full h-28 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center cursor-pointer hover:bg-gray-50 transition-colors">
+                                    <p className="text-xs text-gray-500">Drop your files here or <span className="text-red-500 font-semibold">browse</span></p>
+                                    <p className="text-xs text-gray-400 mt-1">Maximum size: 50MB</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+
+                {/* Footer */}
+                <div className="px-8 py-6 bg-white border-t border-gray-100 flex justify-end gap-3">
+                    <button
+                        onClick={onClose}
+                        className="px-6 py-2.5 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700 transition-colors shadow-sm"
+                    >
+                        Close
+                    </button>
+                    <button
+                        onClick={onSave}
+                        className="px-6 py-2.5 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-sm"
+                    >
+                        Save Changes
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+
+// Add New Inspection Modal
+function AddInspectionModal({ onClose, onReject, onApprove }: { onClose: () => void; onReject: () => void; onApprove: () => void }) {
+    const [vehicle, setVehicle] = useState('');
+    const [inspectionDate, setInspectionDate] = useState('');
+    const [inspectedBy, setInspectedBy] = useState('');
+    const [damages, setDamages] = useState('');
+    const [condition, setCondition] = useState('');
+    const [status, setStatus] = useState('');
+    const [comments, setComments] = useState('');
+
+
+    const inputStyle = "w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all";
+    const labelStyle = "block text-sm font-bold text-gray-700 mb-1.5";
+
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose}></div>
+            <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-xl overflow-hidden animate-[fadeInScale_0.3s_ease-out]">
+                {/* Header */}
+                <div className="px-8 py-6 flex items-center justify-between border-b border-gray-100">
+                    <div>
+                        <h2 className="text-2xl font-bold text-gray-900">Inspecton Details</h2>
+                        <p className="text-lg font-bold text-gray-900 mt-1">#INSP-{String(INSPECTIONS.length + 1).padStart(3, '0')}</p>
+                    </div>
+                    <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
+                        <FaTimes className="w-6 h-6 text-gray-500" />
+                    </button>
+                </div>
+
+
+                <div className="p-8 space-y-5 max-h-[70vh] overflow-y-auto">
+                    {/* Vehicle & Inspection Date */}
+                    <div className="grid grid-cols-2 gap-5">
+                        <div>
+                            <label className={labelStyle}>Vehicle</label>
+                            <input type="text" placeholder="Toyota Vios - ABC 1234" value={vehicle} onChange={e => setVehicle(e.target.value)} className={inputStyle} />
+                        </div>
+                        <div>
+                            <label className={labelStyle}>Inspection Date</label>
+                            <input type="date" value={inspectionDate} onChange={e => setInspectionDate(e.target.value)} className={inputStyle} />
+                        </div>
+                    </div>
+
+
+                    {/* Inspected By & Damages */}
+                    <div className="grid grid-cols-2 gap-5">
+                        <div>
+                            <label className={labelStyle}>Inspected by</label>
+                            <input type="text" placeholder="Kenneth Cantillas" value={inspectedBy} onChange={e => setInspectedBy(e.target.value)} className={inputStyle} />
+                        </div>
+                        <div>
+                            <label className={labelStyle}>Damages</label>
+                            <input type="text" placeholder="List any damages or issues" value={damages} onChange={e => setDamages(e.target.value)} className={inputStyle} />
+                        </div>
+                    </div>
+
+
+                    {/* Condition & Status */}
+                    <div className="grid grid-cols-2 gap-5">
+                        <div>
+                            <label className={labelStyle}>Condition</label>
+                            <select value={condition} onChange={e => setCondition(e.target.value)} className={inputStyle}>
+                                <option value="">Choose vehicle condition</option>
+                                <option value="Good">Good</option>
+                                <option value="Fair">Fair</option>
+                                <option value="Poor">Poor</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className={labelStyle}>Status</label>
+                            <select value={status} onChange={e => setStatus(e.target.value)} className={inputStyle}>
+                                <option value="">Choose status</option>
+                                <option value="Passed">Passed</option>
+                                <option value="Pending">Pending</option>
+                                <option value="Failed">Failed</option>
+                            </select>
+                        </div>
+                    </div>
+
+
+                    {/* Comments */}
+                    <div>
+                        <label className={labelStyle}>Comments</label>
+                        <input type="text" placeholder="Add inspection notes or remarks" value={comments} onChange={e => setComments(e.target.value)} className={inputStyle} />
+                    </div>
+
+
+                    {/* Photos */}
+                    <div>
+                        <h3 className="text-base font-bold text-gray-900 mb-3">Photos</h3>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div>
+                                <p className="text-sm font-semibold text-gray-700 mb-2">Before Inspection</p>
+                                <div className="w-full h-28 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center cursor-pointer hover:bg-gray-50 transition-colors">
+                                    <p className="text-xs text-gray-500">Drop your files here or <span className="text-red-500 font-semibold">browse</span></p>
+                                    <p className="text-xs text-gray-400 mt-1">Maximum size: 50MB</p>
+                                </div>
+                            </div>
+                            <div>
+                                <p className="text-sm font-semibold text-gray-700 mb-2">After Inspection</p>
+                                <div className="w-full h-28 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center cursor-pointer hover:bg-gray-50 transition-colors">
+                                    <p className="text-xs text-gray-500">Drop your files here or <span className="text-red-500 font-semibold">browse</span></p>
+                                    <p className="text-xs text-gray-400 mt-1">Maximum size: 50MB</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+
+                {/* Footer */}
+                <div className="px-8 py-6 bg-white border-t border-gray-100 flex justify-end gap-3">
+                    <button
+                        onClick={onReject}
+                        className="px-6 py-2.5 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700 transition-colors shadow-sm"
+                    >
+                        Reject
+                    </button>
+                    <button
+                        onClick={onApprove}
+                        className="px-6 py-2.5 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-sm"
+                    >
+                        Approve
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}

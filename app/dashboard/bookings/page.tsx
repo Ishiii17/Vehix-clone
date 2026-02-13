@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { FaCalendarAlt, FaChartLine, FaCheckCircle, FaTimes, FaExclamationTriangle, FaSearch, FaFilePdf } from 'react-icons/fa';
+import { FaCalendarAlt, FaChartLine, FaCheckCircle, FaTimes, FaExclamationTriangle, FaSearch, FaFilePdf, FaUser, FaMapMarkerAlt, FaClock, FaHashtag, FaMoneyBillWave, FaFileAlt } from 'react-icons/fa';
 
 // Placeholder data — replace with API calls
 const BOOKING_STATS = {
@@ -17,6 +17,7 @@ type FilterTab = 'All' | BookingStatus;
 interface Booking {
     id: string;
     customer: string;
+    role: string;
     vehicle: string;
     startDate: string;
     endDate: string;
@@ -28,15 +29,19 @@ interface Booking {
     endTime?: string;
     pickUpLocation?: string;
     purpose?: string;
+    // Payment fields
+    totalCost?: string;
+    reservationFee?: string;
+    referenceNumber?: string;
 }
 
 const BOOKINGS: Booking[] = [
-    { id: 'BK001', customer: 'Juan Dela Cruz', vehicle: 'Toyota Vios', startDate: '2025-06-06', endDate: '2025-06-09', amount: '₱4,780', status: 'Active', facebookProfile: 'https://www.facebook.com/juan.delacruz', startTime: '8:00 AM', endTime: '8:00 AM', pickUpLocation: 'Ayala Center Cebu', purpose: 'Vacation trip in Cebu City' },
-    { id: 'BK002', customer: 'John Smith', vehicle: 'Toyota Vios', startDate: '2025-06-08', endDate: '2025-01-09', amount: '₱5,000', status: 'Pending', facebookProfile: 'https://www.facebook.com/john.smith', startTime: '9:00 AM', endTime: '5:00 PM', pickUpLocation: 'SM City Cebu', purpose: 'Business trip' },
-    { id: 'BK003', customer: 'John Doe', vehicle: 'Toyota Wigo', startDate: '2025-01-15', endDate: '2025-01-18', amount: '₱5,000', status: 'Completed', facebookProfile: 'https://www.facebook.com/john.doe', startTime: '10:00 AM', endTime: '6:00 PM', pickUpLocation: 'IT Park Cebu', purpose: 'Weekend getaway' },
-    { id: 'BK004', customer: 'John Ian', vehicle: 'Toyota Wigo', startDate: '2025-01-15', endDate: '2025-01-18', amount: '₱5,000', status: 'Completed', facebookProfile: 'https://www.facebook.com/john.ian', startTime: '7:00 AM', endTime: '7:00 PM', pickUpLocation: 'Mactan Airport', purpose: 'Family reunion' },
-    { id: 'BK005', customer: 'Maria Santos', vehicle: 'Toyota Innova', startDate: '2025-07-01', endDate: '2025-07-05', amount: '₱8,500', status: 'Pending', facebookProfile: 'https://www.facebook.com/maria.santos', startTime: '6:00 AM', endTime: '6:00 PM', pickUpLocation: 'Robinsons Galleria Cebu', purpose: 'Province visit' },
-    { id: 'BK006', customer: 'Carlos Reyes', vehicle: 'Toyota Fortuner', startDate: '2025-03-10', endDate: '2025-03-12', amount: '₱12,000', status: 'Cancelled', facebookProfile: 'https://www.facebook.com/carlos.reyes', startTime: '8:00 AM', endTime: '8:00 AM', pickUpLocation: 'Cebu Business Park', purpose: 'Corporate event' },
+    { id: 'BK001', customer: 'Juan Dela Cruz', role: 'Renter', vehicle: 'Toyota Vios', startDate: '2025-08-06', endDate: '2025-08-09', amount: '₱4,780', status: 'Active', facebookProfile: 'https://www.facebook.com/juan.delacruz', startTime: '8:00 AM', endTime: '8:00 AM', pickUpLocation: 'Ayala Center Cebu', purpose: 'Vacation trip in Cebu City', totalCost: '₱5,000', reservationFee: '₱2,500', referenceNumber: '403160628317' },
+    { id: 'BK002', customer: 'John Smith', role: 'Driver', vehicle: 'Toyota Vios', startDate: '2025-08-06', endDate: '2025-08-09', amount: '₱5,000', status: 'Pending', facebookProfile: 'https://www.facebook.com/john.smith', startTime: '8:00 AM', endTime: '8:00 AM', pickUpLocation: 'SM City Cebu', purpose: 'Business trip', totalCost: '₱5,000', reservationFee: '₱2,500', referenceNumber: '403160628317' },
+    { id: 'BK003', customer: 'John Doe', role: 'Renter', vehicle: 'Toyota Wigo', startDate: '2025-01-15', endDate: '2025-01-18', amount: '₱5,000', status: 'Completed', facebookProfile: 'https://www.facebook.com/john.doe', startTime: '10:00 AM', endTime: '6:00 PM', pickUpLocation: 'IT Park Cebu', purpose: 'Weekend getaway', totalCost: '₱5,000', reservationFee: '₱2,500', referenceNumber: '503260729418' },
+    { id: 'BK004', customer: 'John Ian', role: 'Renter', vehicle: 'Toyota Wigo', startDate: '2025-01-15', endDate: '2025-01-18', amount: '₱5,000', status: 'Completed', facebookProfile: 'https://www.facebook.com/john.ian', startTime: '7:00 AM', endTime: '7:00 PM', pickUpLocation: 'Mactan Airport', purpose: 'Family reunion', totalCost: '₱5,000', reservationFee: '₱2,500', referenceNumber: '604370830519' },
+    { id: 'BK005', customer: 'Maria Santos', role: 'Renter', vehicle: 'Toyota Innova', startDate: '2025-07-01', endDate: '2025-07-05', amount: '₱8,500', status: 'Pending', facebookProfile: 'https://www.facebook.com/maria.santos', startTime: '6:00 AM', endTime: '6:00 PM', pickUpLocation: 'Robinsons Galleria Cebu', purpose: 'Province visit', totalCost: '₱8,500', reservationFee: '₱4,250', referenceNumber: '705480931620' },
+    { id: 'BK006', customer: 'Carlos Reyes', role: 'Driver', vehicle: 'Toyota Fortuner', startDate: '2025-03-10', endDate: '2025-03-12', amount: '₱12,000', status: 'Cancelled', facebookProfile: 'https://www.facebook.com/carlos.reyes', startTime: '8:00 AM', endTime: '8:00 AM', pickUpLocation: 'Cebu Business Park', purpose: 'Corporate event', totalCost: '₱12,000', reservationFee: '₱6,000', referenceNumber: '806591032721' },
 ];
 
 const STATUS_STYLES: Record<BookingStatus, string> = {
@@ -239,111 +244,188 @@ function ViewReservationModal({ booking, onClose, onReject, onApprove }: {
         return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
     };
 
+    const isPending = booking.status === 'Pending';
+
+    const statusBadgeStyle: Record<string, string> = {
+        Pending: 'bg-[#6b4c3b] text-white',
+        Active: 'bg-blue-500 text-white',
+        Completed: 'bg-green-500 text-white',
+        Cancelled: 'bg-red-500 text-white',
+    };
+
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-            <div className="absolute inset-0 bg-black/40" onClick={onClose}></div>
-            <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto animate-[fadeInScale_0.3s_ease-out]">
-                {/* Header */}
-                <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-                    <h2 className="text-xl font-bold text-gray-900">Reservation Details - {booking.id}</h2>
-                    <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600 transition-colors">
-                        <FaTimes className="w-5 h-5" />
-                    </button>
-                </div>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose}></div>
+            <div className="relative bg-gray-100 rounded-2xl shadow-2xl w-full max-w-2xl animate-[fadeInScale_0.3s_ease-out]">
+                {/* Close (X) Button */}
+                <button
+                    onClick={onClose}
+                    className="absolute top-4 right-4 z-10 p-1.5 bg-white rounded-full shadow-sm hover:bg-gray-100 transition-colors"
+                >
+                    <FaTimes className="w-4 h-4 text-gray-500" />
+                </button>
 
-                <div className="px-6 py-5 space-y-5">
-                    {/* Customer Info */}
-                    <div>
-                        <h3 className="text-sm font-bold text-gray-900 mb-2">Customer Info</h3>
-                        <div className="border-t border-gray-200">
-                            <div className="flex justify-between py-2 border-b border-gray-100">
-                                <span className="text-sm text-gray-600">Driver Name</span>
-                                <span className="text-sm font-medium text-gray-900">{booking.customer}</span>
+                <div className="p-5 space-y-4">
+                    {/* Customer Info Card */}
+                    <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-200">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                                <FaUser className="w-4 h-4 text-gray-500" />
+                                <h3 className="text-lg font-bold text-gray-900">Customer Info</h3>
                             </div>
-                            <div className="flex justify-between py-2 border-b border-gray-100">
-                                <span className="text-sm text-gray-600">Facebook Profile</span>
-                                <span className="text-sm font-medium text-blue-600">{booking.facebookProfile || 'N/A'}</span>
+                            <span className={`inline-block px-4 py-1 rounded-full text-xs font-bold ${statusBadgeStyle[booking.status] || 'bg-gray-500 text-white'}`}>
+                                {booking.status}
+                            </span>
+                        </div>
+                        <div className="flex items-center gap-3 mt-4">
+                            <div className="w-11 h-11 bg-blue-500 rounded-full flex items-center justify-center">
+                                <FaUser className="w-5 h-5 text-white" />
+                            </div>
+                            <div>
+                                <p className="text-sm font-bold text-gray-900">{booking.customer}</p>
+                                <p className="text-xs text-gray-500">{booking.role}</p>
                             </div>
                         </div>
                     </div>
 
-                    {/* Rental Schedule */}
-                    <div>
-                        <h3 className="text-sm font-bold text-gray-900 mb-2">Rental Schedule</h3>
-                        <div className="border-t border-gray-200">
-                            <div className="flex justify-between py-2 border-b border-gray-100">
-                                <span className="text-sm text-gray-600">Start Date</span>
-                                <span className="text-sm font-medium text-gray-900">{formatDate(booking.startDate)}</span>
+                    {/* Rental Schedule & Payment Row */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {/* Rental Schedule Card */}
+                        <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-200">
+                            <h3 className="text-lg font-bold text-gray-900 mb-4">Rental Schedule</h3>
+                            <div className="space-y-4">
+                                {/* Start / End Date Row */}
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="flex items-start gap-2.5">
+                                        <FaCalendarAlt className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
+                                        <div>
+                                            <p className="text-sm font-bold text-gray-900">Start Date</p>
+                                            <p className="text-sm text-gray-600">{formatDate(booking.startDate)}</p>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-start gap-2.5">
+                                        <FaCalendarAlt className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
+                                        <div>
+                                            <p className="text-sm font-bold text-gray-900">End Date</p>
+                                            <p className="text-sm text-gray-600">{formatDate(booking.endDate)}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                {/* Start / End Time Row */}
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="flex items-start gap-2.5">
+                                        <FaClock className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
+                                        <div>
+                                            <p className="text-sm font-bold text-gray-900">Start Time</p>
+                                            <p className="text-sm text-gray-600">{booking.startTime || 'N/A'}</p>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-start gap-2.5">
+                                        <FaClock className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
+                                        <div>
+                                            <p className="text-sm font-bold text-gray-900">End Time</p>
+                                            <p className="text-sm text-gray-600">{booking.endTime || 'N/A'}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="border-t border-gray-900 pt-3 space-y-3">
+                                    <div className="flex items-start gap-2.5">
+                                        <FaMapMarkerAlt className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
+                                        <div>
+                                            <p className="text-sm font-bold text-gray-900">Pick-Up Location</p>
+                                            <p className="text-sm text-gray-600">{booking.pickUpLocation || 'N/A'}</p>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-start gap-2.5">
+                                        <FaFileAlt className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
+                                        <div>
+                                            <p className="text-sm font-bold text-gray-900">Purpose</p>
+                                            <p className="text-sm text-gray-600">{booking.purpose || 'N/A'}</p>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
-                            <div className="flex justify-between py-2 border-b border-gray-100">
-                                <span className="text-sm text-gray-600">Start Time</span>
-                                <span className="text-sm font-medium text-gray-900">{booking.startTime || 'N/A'}</span>
-                            </div>
-                            <div className="flex justify-between py-2 border-b border-gray-100">
-                                <span className="text-sm text-gray-600">End Date</span>
-                                <span className="text-sm font-medium text-gray-900">{formatDate(booking.endDate)}</span>
-                            </div>
-                            <div className="flex justify-between py-2 border-b border-gray-100">
-                                <span className="text-sm text-gray-600">End Time</span>
-                                <span className="text-sm font-medium text-gray-900">{booking.endTime || 'N/A'}</span>
-                            </div>
-                            <div className="flex justify-between py-2 border-b border-gray-100">
-                                <span className="text-sm text-gray-600">Pick-Up Location</span>
-                                <span className="text-sm font-medium text-gray-900">{booking.pickUpLocation || 'N/A'}</span>
-                            </div>
-                            <div className="flex justify-between py-2 border-b border-gray-100">
-                                <span className="text-sm text-gray-600">Purpose</span>
-                                <span className="text-sm font-medium text-gray-900">{booking.purpose || 'N/A'}</span>
+                        </div>
+
+                        {/* Payment Card */}
+                        <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-200">
+                            <h3 className="text-lg font-bold text-gray-900 mb-4">Payment</h3>
+                            <div className="space-y-4">
+                                <div className="flex items-start gap-2.5">
+                                    <FaMoneyBillWave className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
+                                    <div>
+                                        <p className="text-sm font-bold text-gray-900">Total Cost</p>
+                                        <p className="text-sm text-gray-600">{booking.totalCost || booking.amount}</p>
+                                    </div>
+                                </div>
+                                <div className="flex items-start gap-2.5">
+                                    <FaMoneyBillWave className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
+                                    <div>
+                                        <p className="text-sm font-bold text-gray-900">Reservation fee</p>
+                                        <p className="text-sm text-gray-600">{booking.reservationFee || 'N/A'}</p>
+                                    </div>
+                                </div>
+                                <div className="border-t border-gray-900 pt-3">
+                                    <div className="flex items-start gap-2.5">
+                                        <FaHashtag className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
+                                        <div>
+                                            <p className="text-sm font-bold text-gray-900">Reference Number</p>
+                                            <p className="text-sm text-gray-600">{booking.referenceNumber || 'N/A'}</p>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
 
-                    {/* Submitted Documents */}
-                    <div>
-                        <h3 className="text-sm font-bold text-gray-900 mb-2">Submitted Documents</h3>
-                        <div className="border-t border-gray-200">
-                            <div className="flex justify-between items-center py-2 border-b border-gray-100">
-                                <span className="text-sm text-gray-600">Government-issued ID</span>
-                                <button className="flex items-center gap-1 text-sm text-blue-600 hover:text-blue-800 font-medium">
-                                    <FaSearch className="w-3 h-3" /> View Photo
-                                </button>
-                            </div>
-                            <div className="flex justify-between items-center py-2 border-b border-gray-100">
-                                <span className="text-sm text-gray-600">Driver&apos;s License</span>
-                                <button className="flex items-center gap-1 text-sm text-blue-600 hover:text-blue-800 font-medium">
-                                    <FaSearch className="w-3 h-3" /> View Photo
-                                </button>
-                            </div>
-                            <div className="flex justify-between items-center py-2 border-b border-gray-100">
-                                <span className="text-sm text-gray-600">Proof of Payment</span>
-                                <button className="flex items-center gap-1 text-sm text-blue-600 hover:text-blue-800 font-medium">
-                                    <FaSearch className="w-3 h-3" /> View Photo
-                                </button>
-                            </div>
-                            <div className="flex justify-between items-center py-2 border-b border-gray-100">
-                                <span className="text-sm text-gray-600">Signed Contract Agreement</span>
-                                <button className="flex items-center gap-1 text-sm text-blue-600 hover:text-blue-800 font-medium">
-                                    <FaFilePdf className="w-3 h-3" /> View PDF
-                                </button>
-                            </div>
+                    {/* Submitted Documents Card */}
+                    <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-200">
+                        <h3 className="text-lg font-bold text-gray-900 mb-4">Submitted Documents</h3>
+                        <div className="grid grid-cols-2 gap-3">
+                            {[
+                                { label: 'Government-issued ID', type: 'photo' },
+                                { label: "Driver's License", type: 'photo' },
+                                { label: 'Proof of Payment', type: 'photo' },
+                                { label: 'Signed Contract Agreement', type: 'photo' },
+                            ].map((doc) => (
+                                <div key={doc.label} className="flex items-center gap-2 bg-gray-50 rounded-lg p-3 border border-gray-200">
+                                    <FaFileAlt className="w-4 h-4 text-blue-500 flex-shrink-0" />
+                                    <span className="text-xs font-medium text-gray-700 flex-1 leading-tight">{doc.label}</span>
+                                    <button className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 font-medium whitespace-nowrap">
+                                        <FaSearch className="w-2.5 h-2.5" />
+                                        View Photo
+                                    </button>
+                                </div>
+                            ))}
                         </div>
                     </div>
                 </div>
 
                 {/* Footer Actions */}
-                <div className="flex justify-center gap-3 px-6 py-4 border-t border-gray-200">
-                    <button
-                        onClick={() => onReject(booking)}
-                        className="px-6 py-2 bg-red-500 text-white text-sm font-bold rounded-lg hover:bg-red-600 transition-colors"
-                    >
-                        Reject
-                    </button>
-                    <button
-                        onClick={() => onApprove(booking)}
-                        className="px-6 py-2 bg-green-500 text-white text-sm font-bold rounded-lg hover:bg-green-600 transition-colors"
-                    >
-                        Approve
-                    </button>
+                <div className="flex justify-center gap-3 px-5 py-3">
+                    {isPending ? (
+                        <>
+                            <button
+                                onClick={() => onReject(booking)}
+                                className="px-8 py-2.5 bg-red-500 text-white text-sm font-bold rounded-full hover:bg-red-600 transition-colors"
+                            >
+                                Reject
+                            </button>
+                            <button
+                                onClick={() => onApprove(booking)}
+                                className="px-8 py-2.5 bg-green-500 text-white text-sm font-bold rounded-full hover:bg-green-600 transition-colors"
+                            >
+                                Approve
+                            </button>
+                        </>
+                    ) : (
+                        <button
+                            onClick={onClose}
+                            className="px-8 py-2.5 bg-red-500 text-white text-sm font-bold rounded-full hover:bg-red-600 transition-colors"
+                        >
+                            Close
+                        </button>
+                    )}
                 </div>
             </div>
         </div>
