@@ -818,9 +818,9 @@ function MetricsTab({ dateRange }: { dateRange: DateRangeValue }) {
         <SectionCard title={`Customer Types — ${label}`}>
           <div className="grid grid-cols-3 gap-4 mb-5">
             {[
-              { label: 'One-time', value: scaleValue(174, dateRange.key), color: 'text-gray-600', bg: 'bg-gray-100' },
-              { label: 'Regular (2-5)', value: scaleValue(198, dateRange.key), color: 'text-blue-600', bg: 'bg-blue-50' },
-              { label: 'VIP (6+)', value: scaleValue(84, dateRange.key), color: 'text-amber-600', bg: 'bg-amber-50' },
+              { label: 'One-time', value: scaleValue(174, dateRange.key as any), color: 'text-gray-600', bg: 'bg-gray-100' },
+              { label: 'Regular (2-5)', value: scaleValue(198, dateRange.key as any), color: 'text-blue-600', bg: 'bg-blue-50' },
+              { label: 'VIP (6+)', value: scaleValue(84, dateRange.key as any), color: 'text-amber-600', bg: 'bg-amber-50' },
             ].map((seg, i) => (
               <div key={i} className={`${seg.bg} rounded-xl p-4 text-center`}>
                 <div className={`text-2xl font-bold ${seg.color}`}>{seg.value}</div>

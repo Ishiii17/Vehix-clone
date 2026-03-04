@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Cormorant_Garamond } from 'next/font/google';
 import { Eye, EyeOff } from 'lucide-react';
+import { useAuth } from '../../contexts/AuthContext';
+import { useRouter } from 'next/navigation';
 
 const cormorant = Cormorant_Garamond({
   subsets: ['latin'],
@@ -14,6 +16,51 @@ const cormorant = Cormorant_Garamond({
 export default function SignUpPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [terms, setTerms] = useState(false);
+  
+  const [errorMsg, setErrorMsg] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const { signUp, login } = useAuth();
+  const router = useRouter();
+
+  const handleSignUp = async (e: React.FormEvent) => {
+     e.preventDefault();
+     setErrorMsg('');
+
+     if (password !== confirmPassword) {
+        return setErrorMsg("Passwords do not match");
+     }
+     if (!terms) {
+        return setErrorMsg("You must agree to the terms to continue");
+     }
+
+     setLoading(true);
+     try {
+        await signUp(email, password, { firstName, lastName, phone });
+        // Now that public.users row exists, sign in to get a valid session + role
+        const user = await login(email, password);
+        if (user?.role === 'customer') {
+          router.push('/customer');
+        } else if (user?.role === 'admin' || user?.role === 'staff') {
+          router.push('/dashboard');
+        } else {
+          router.push('/login');
+        }
+     } catch (err: any) {
+        console.error(err);
+        setErrorMsg(err.message || "An error occurred during sign up");
+     } finally {
+        setLoading(false);
+     }
+  };
 
   return (
     <div className="min-h-screen flex flex-col bg-linear-to-b from-gray-50 to-white">
@@ -69,7 +116,12 @@ export default function SignUpPage() {
                 </p>
               </div>
 
-              <form className="space-y-3">
+              <form className="space-y-3" onSubmit={handleSignUp}>
+                {errorMsg && (
+                   <div className="p-3 text-sm text-red-500 bg-red-50 rounded-lg">
+                      {errorMsg}
+                   </div>
+                )}
                 {/* First Name and Last Name - Side by Side */}
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
@@ -82,6 +134,9 @@ export default function SignUpPage() {
                     <input
                       id="firstName"
                       type="text"
+                      required
+                      value={firstName}
+                      onChange={(e) => setFirstName(e.target.value)}
                       className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-700 placeholder-gray-500 shadow-sm focus:border-black focus:ring-1 focus:ring-black/40 outline-none transition-colors"
                       placeholder="Enter your first name"
                     />
@@ -96,6 +151,9 @@ export default function SignUpPage() {
                     <input
                       id="lastName"
                       type="text"
+                      required
+                      value={lastName}
+                      onChange={(e) => setLastName(e.target.value)}
                       className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-700 placeholder-gray-500 shadow-sm focus:border-black focus:ring-1 focus:ring-black/40 outline-none transition-colors"
                       placeholder="Enter your last name"
                     />
@@ -113,6 +171,9 @@ export default function SignUpPage() {
                   <input
                     id="email"
                     type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
                     className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-700 placeholder-gray-500 shadow-sm focus:border-black focus:ring-1 focus:ring-black/40 outline-none transition-colors"
                     placeholder="Enter your email"
                   />
@@ -129,6 +190,9 @@ export default function SignUpPage() {
                   <input
                     id="phone"
                     type="tel"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
                     className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-700 placeholder-gray-500 shadow-sm focus:border-black focus:ring-1 focus:ring-black/40 outline-none transition-colors"
                     placeholder="Enter your phone number"
                   />
@@ -146,6 +210,9 @@ export default function SignUpPage() {
                     <input
                       id="password"
                       type={showPassword ? 'text' : 'password'}
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
                       className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-700 placeholder-gray-500 shadow-sm focus:border-black focus:ring-1 focus:ring-black/40 outline-none transition-colors"
                       placeholder="Create a password"
                     />
@@ -175,6 +242,9 @@ export default function SignUpPage() {
                     <input
                       id="confirmPassword"
                       type={showConfirmPassword ? 'text' : 'password'}
+                      required
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
                       className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-700 placeholder-gray-500 shadow-sm focus:border-black focus:ring-1 focus:ring-black/40 outline-none transition-colors"
                       placeholder="Confirm your password"
                     />
@@ -197,6 +267,8 @@ export default function SignUpPage() {
                   <input
                     type="checkbox"
                     id="terms"
+                    checked={terms}
+                    onChange={(e) => setTerms(e.target.checked)}
                     className="h-3.5 w-3.5 mt-0.5 rounded border-gray-300 text-[#962323] focus:ring-[#962323]"
                   />
                   <label htmlFor="terms" className="cursor-pointer select-none leading-tight">
@@ -214,9 +286,10 @@ export default function SignUpPage() {
                 {/* Sign Up Button */}
                 <button
                   type="submit"
-                  className="w-full mt-1 rounded-full bg-[#2C2C2C] py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#2C2C2C]/80 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#962323] cursor-pointer"
+                  disabled={loading}
+                  className="w-full mt-1 rounded-full bg-[#2C2C2C] py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#2C2C2C]/80 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#962323] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Sign up
+                  {loading ? 'Signing up...' : 'Sign up'}
                 </button>
 
                 {/* Continue with Google Button */}
@@ -249,7 +322,7 @@ export default function SignUpPage() {
               <p className="mt-4 text-xs text-gray-500 text-center">
                 Already have an account?{' '}
                 <Link
-                  href="/signIn"
+                  href="/login"
                   className="text-black font-semibold hover:underline"
                 >
                   Log in
