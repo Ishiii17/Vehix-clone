@@ -23,7 +23,7 @@ export default function ClientLayoutWrapper({
                 {/* Only show public Navbar if not in dashboard or customer portal */}
                 {shouldShowGlobalNav && <Navbar />}
 
-                <main className="flex-grow">
+                <main className="grow">
                     {children}
                 </main>
 

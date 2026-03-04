@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 
 // Sample car data - in a real app, this would come from an API
 const carsData = [
@@ -15,6 +16,8 @@ const carsData = [
 ];
 
 export default function CarsSection() {
+    const router = useRouter();
+
     // Filter states
     const [carType, setCarType] = useState('All Types');
     const [capacity, setCapacity] = useState('Any');
@@ -166,10 +169,10 @@ export default function CarsSection() {
 
                                     {/* Actions */}
                                     <div className="grid grid-cols-2 gap-3 mt-auto pt-4 border-t border-border/50">
-                                        <button className="w-full px-4 py-2 bg-white border border-gray-200 text-foreground font-medium rounded-xl hover:bg-gray-50 transition-colors text-sm">
+                                        <button onClick={() => router.push(`/customer/browse-cars`)} className="w-full px-4 py-2 bg-white border border-gray-200 text-foreground font-medium rounded-xl hover:bg-gray-50 transition-colors text-sm">
                                             Details
                                         </button>
-                                        <button className="w-full px-4 py-2 bg-primary text-white font-medium rounded-xl hover:bg-red-700 transition-colors text-sm shadow-md shadow-primary/20">
+                                        <button onClick={() => router.push(`/customer/browse-cars`)} className="w-full px-4 py-2 bg-primary text-white font-medium rounded-xl hover:bg-red-700 transition-colors text-sm shadow-md shadow-primary/20">
                                             Book Now
                                         </button>
                                     </div>

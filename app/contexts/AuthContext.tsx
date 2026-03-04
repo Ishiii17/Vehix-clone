@@ -114,57 +114,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadUserProfile]);
 
   const signUp = useCallback(async (email: string, password: string, userData: Record<string, string>) => {
-    try {
-      const { error: authError } = await supabase.auth.signUp({ email, password });
-      if (authError) throw authError;
-
-      // Sign out immediately after auth signup to prevent onAuthStateChange
-      // from trying to load the profile before we've inserted the public.users row.
-      // NOTE: Requires email confirmation to be DISABLED in Supabase Auth settings.
-      // If confirmation is enabled, this signOut() is a no-op but callers must
-      // redirect to a "check your email" page instead of calling login().
-      await supabase.auth.signOut();
-
-      // Look up the 'customer' role_id
-      let roleId: string | null = null;
-      const { data: roles } = await supabase
-        .from('user_roles')
-        .select('role_id')
-        .eq('role_name', 'customer')
-        .limit(1);
-      if (roles && roles.length > 0) {
-        roleId = roles[0].role_id;
-      }
-
-      // Look up the 'customer_access' permission_id
-      let permissionId: string | null = null;
-      const { data: perms } = await supabase
-        .from('permissions')
-        .select('permission_id')
-        .eq('permission_name', 'customer_access')
-        .limit(1);
-      if (perms && perms.length > 0) {
-        permissionId = perms[0].permission_id;
-      }
-
-      // Insert into public.users with both role and permission
-      const { error: insertError } = await supabase.from('users').insert([{
-        email,
-        first_name: userData.firstName,
-        last_name: userData.lastName,
-        phone_number: userData.phone,
-        role_id: roleId,
-        permission_id: permissionId,
-      }]);
-
-      if (insertError) {
-        console.error('Failed to create public user profile:', insertError);
-        throw insertError;
-      }
-      // Return here — caller should call login() or redirect to /login
-    } catch (error) {
-      throw error;
+    // Step 1: Look up role and permission IDs BEFORE creating the auth user,
+    // so we still have an authenticated session (or at least avoid the RLS issue
+    // where signOut() blocks unauthenticated reads on these tables).
+    let roleId: string | null = null;
+    const { data: roles } = await supabase
+      .from('user_roles')
+      .select('role_id')
+      .eq('role_name', 'customer')
+      .limit(1);
+    if (roles && roles.length > 0) {
+      roleId = roles[0].role_id;
     }
+
+    let permissionId: string | null = null;
+    const { data: perms } = await supabase
+      .from('permissions')
+      .select('permission_id')
+      .eq('permission_name', 'customer_access')
+      .limit(1);
+    if (perms && perms.length > 0) {
+      permissionId = perms[0].permission_id;
+    }
+
+    // Step 2: Create the auth user
+    const { data: signUpData, error: authError } = await supabase.auth.signUp({ email, password });
+    if (authError) throw authError;
+
+    // Sign out immediately to prevent onAuthStateChange from trying to load
+    // the profile before we've inserted the public.users row.
+    await supabase.auth.signOut();
+
+    // Step 3: Insert the public.users row
+    const { error: insertError } = await supabase.from('users').insert([{
+      email,
+      first_name: userData.firstName,
+      last_name: userData.lastName,
+      phone_number: userData.phone,
+      role_id: roleId,
+      permission_id: permissionId,
+    }]);
+
+    if (insertError) {
+      // Clean up the orphaned auth user by deleting via an admin edge function.
+      // If no edge function is available, log the orphan for manual cleanup.
+      console.error('Failed to create public user profile:', insertError);
+      console.error(`ORPHANED AUTH USER: email=${email}, auth_id=${signUpData.user?.id}. Manual cleanup required if no delete-user edge function exists.`);
+      throw new Error(
+        'Account creation failed. Please contact support if you cannot sign up again.'
+      );
+    }
+    // Return here — caller should call login() or redirect to /login
   }, []);
 
   const logout = useCallback(async () => {

@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../contexts/AuthContext';
 import { FaStar, FaRegStar, FaCheckCircle, FaCar, FaUser, FaComments, FaThumbsUp, FaSpinner, FaExclamationCircle } from 'react-icons/fa';
 
 // ─── TypeScript Interfaces ───────────────────────────────────────
@@ -32,25 +34,11 @@ interface FeedbackSubmissionPayload {
     submittedAt: string;
 }
 
-interface ApiResponse<T> {
-    success: boolean;
-    data?: T;
-    message?: string;
-    error?: string;
-}
-
-// ─── API Configuration ───────────────────────────────────────────
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
-
-const API_ENDPOINTS = {
-    GET_COMPLETED_BOOKINGS: `${API_BASE_URL}/bookings/completed`,
-    SUBMIT_FEEDBACK: `${API_BASE_URL}/feedback`,
-} as const;
-
 // ─── Main Component ──────────────────────────────────────────────
 
 export default function FeedbackPage() {
+    const { user } = useAuth();
+
     // State Management
     const [bookings, setBookings] = useState<Booking[]>([]);
     const [selectedBooking, setSelectedBooking] = useState<string>('');
@@ -79,31 +67,28 @@ export default function FeedbackPage() {
         setError(null);
 
         try {
-            const response = await fetch(API_ENDPOINTS.GET_COMPLETED_BOOKINGS, {
-                method: 'GET',
-                headers: {
-                    'Content-Type': 'application/json',
-                    // Add authentication headers if needed
-                    // 'Authorization': `Bearer ${token}`,
-                },
-                credentials: 'include', // Include cookies for session-based auth
-            });
+            if (!user) throw new Error('Not authenticated');
 
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
+            // Query completed bookings for this customer from Supabase
+            const { data, error: fetchErr } = await supabase
+                .from('bookings')
+                .select('booking_id, vehicle_model, plate_number, completed_date')
+                .eq('customer_id', user.id)
+                .eq('status', 'completed')
+                .order('completed_date', { ascending: false });
 
-            const result: ApiResponse<Booking[]> = await response.json();
+            if (fetchErr) throw fetchErr;
 
-            if (result.success && result.data) {
-                setBookings(result.data);
-            } else {
-                throw new Error(result.error || 'Failed to fetch bookings');
-            }
+            setBookings((data ?? []).map((row: Record<string, unknown>) => ({
+                id: row.booking_id as string,
+                vehicleModel: row.vehicle_model as string,
+                plateNumber: row.plate_number as string,
+                completedDate: row.completed_date as string,
+            })));
         } catch (err) {
             console.error('Error fetching completed bookings:', err);
             setError('Unable to load your bookings. Please try again later.');
-            
+
             // Fallback to sample data for development/testing
             if (process.env.NODE_ENV === 'development') {
                 setBookings([
@@ -176,46 +161,31 @@ export default function FeedbackPage() {
                 submittedAt: new Date().toISOString(),
             };
 
-            const response = await fetch(API_ENDPOINTS.SUBMIT_FEEDBACK, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    // Add authentication headers if needed
-                    // 'Authorization': `Bearer ${token}`,
-                },
-                credentials: 'include',
-                body: JSON.stringify(payload),
-            });
+            const { error: insertErr } = await supabase
+                .from('feedback')
+                .insert([{
+                    booking_id: payload.bookingId,
+                    vehicle_rating: payload.vehicleRating,
+                    service_rating: payload.serviceRating,
+                    overall_rating: payload.overallRating,
+                    comments: payload.comments,
+                    would_recommend: payload.wouldRecommend,
+                    submitted_at: payload.submittedAt,
+                    customer_id: user?.id,
+                }]);
 
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
+            if (insertErr) throw insertErr;
 
-            const result: ApiResponse<{ feedbackId: string }> = await response.json();
+            // Success - show thank you screen
+            setSubmitted(true);
 
-            if (result.success) {
-                // Success - show thank you screen
-                setSubmitted(true);
-
-                // Reset form after 3 seconds
-                setTimeout(() => {
-                    resetForm();
-                }, 3000);
-            } else {
-                throw new Error(result.error || 'Failed to submit feedback');
-            }
+            // Reset form after 3 seconds
+            setTimeout(() => {
+                resetForm();
+            }, 3000);
         } catch (err) {
             console.error('Error submitting feedback:', err);
             setError('Failed to submit your feedback. Please try again.');
-            
-            // For development: simulate success
-            if (process.env.NODE_ENV === 'development') {
-                console.log('Feedback submitted (dev mode):', { ...formData, bookingId: selectedBooking });
-                setSubmitted(true);
-                setTimeout(() => {
-                    resetForm();
-                }, 3000);
-            }
         } finally {
             setIsSubmitting(false);
         }

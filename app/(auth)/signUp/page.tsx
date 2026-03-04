@@ -6,6 +6,7 @@ import { Cormorant_Garamond } from 'next/font/google';
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRouter } from 'next/navigation';
+import { supabase } from '../../lib/supabase';
 
 const cormorant = Cormorant_Garamond({
   subsets: ['latin'],
@@ -30,6 +31,20 @@ export default function SignUpPage() {
 
   const { signUp, login } = useAuth();
   const router = useRouter();
+
+  const handleGoogleSignIn = async () => {
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/customer`,
+        },
+      });
+      if (error) throw error;
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to sign in with Google.');
+    }
+  };
 
   const handleSignUp = async (e: React.FormEvent) => {
      e.preventDefault();
@@ -295,6 +310,7 @@ export default function SignUpPage() {
                 {/* Continue with Google Button */}
                 <button
                   type="button"
+                  onClick={handleGoogleSignIn}
                   className="w-full rounded-full bg-white border-2 border-gray-300 py-2.5 text-sm font-semibold text-gray-700 shadow-sm hover:bg-gray-50 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-400 cursor-pointer flex items-center justify-center gap-2"
                 >
                   <svg className="w-4 h-4" viewBox="0 0 24 24">

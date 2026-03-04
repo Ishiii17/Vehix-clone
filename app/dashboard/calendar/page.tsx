@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { FaChevronLeft, FaChevronRight, FaCalendarDay, FaClock, FaCar, FaUser, FaTimes, FaEdit, FaTrash } from 'react-icons/fa';
+import RoleGuard from '../../components/dashboard/RoleGuard';
 import { supabase } from '../../lib/supabase';
 
 type EventType = 'pickup' | 'return' | 'maintenance' | 'inspection';
@@ -295,6 +296,7 @@ export default function CalendarPage() {
     };
 
     return (
+        <RoleGuard requiredModule="calendar">
         <div className="flex flex-col h-[calc(100vh-6rem)] gap-6 relative">
             {/* Header Toolbar */}
             <div className="flex items-center justify-between bg-primary p-4 rounded-xl border border-gray-100 shadow-sm shrink-0">
@@ -784,6 +786,7 @@ export default function CalendarPage() {
                 </div>
             )}
         </div>
+        </RoleGuard>
     );
 }
 

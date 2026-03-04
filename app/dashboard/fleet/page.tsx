@@ -3,6 +3,7 @@
 
 import { useState, useReducer, useMemo, useEffect } from 'react';
 import { FaCar, FaSearch, FaFilter, FaEdit, FaWrench, FaPlus, FaTimes, FaCamera, FaCheckCircle, FaEye, FaBell, FaBan, FaMapMarkerAlt, FaCog, FaCalendarAlt } from 'react-icons/fa';
+import RoleGuard from '../../components/dashboard/RoleGuard';
 import { supabase } from '../../lib/supabase';
 
 
@@ -296,6 +297,7 @@ export default function FleetPage() {
 
 
     return (
+        <RoleGuard requiredModule="fleet">
         <div className="space-y-6">
 
 
@@ -493,6 +495,7 @@ export default function FleetPage() {
                 />
             )}
         </div>
+        </RoleGuard>
     );
 }
 

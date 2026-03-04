@@ -6,6 +6,7 @@ import { Cormorant_Garamond } from 'next/font/google';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRouter } from 'next/navigation';
+import { supabase } from '../../lib/supabase';
 
 const cormorant = Cormorant_Garamond({
   subsets: ['latin'],
@@ -19,9 +20,27 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [loading, setLoading] = useState(false);
+  const [forgotMsg, setForgotMsg] = useState('');
 
   const { login } = useAuth();
   const router = useRouter();
+
+  const handleForgotPassword = async () => {
+    if (!email) {
+      setErrorMsg('Please enter your email address first.');
+      return;
+    }
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/login`,
+      });
+      if (error) throw error;
+      setForgotMsg('Password reset link sent! Check your email.');
+      setErrorMsg('');
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to send reset email.');
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -111,6 +130,12 @@ export default function LoginPage() {
                   </div>
                 )}
 
+                {forgotMsg && (
+                  <div className="p-3 text-sm text-green-600 bg-green-50 border border-green-200 rounded-lg">
+                    {forgotMsg}
+                  </div>
+                )}
+
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5 tracking-wide" htmlFor="email">
                     Email address
@@ -132,7 +157,7 @@ export default function LoginPage() {
                     <label className="block text-sm font-medium text-gray-700 tracking-wide" htmlFor="password">
                       Password
                     </label>
-                    <button type="button" className="text-xs font-medium text-black hover:underline cursor-pointer">
+                    <button type="button" onClick={handleForgotPassword} className="text-xs font-medium text-black hover:underline cursor-pointer">
                       Forgot password?
                     </button>
                   </div>
@@ -155,16 +180,6 @@ export default function LoginPage() {
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
-                </div>
-
-                <div className="flex items-center text-xs text-gray-600">
-                  <label className="inline-flex items-center gap-2 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      className="h-3.5 w-3.5 rounded border-gray-300 text-[#962323] focus:ring-[#962323]"
-                    />
-                    <span>Keep me signed in</span>
-                  </label>
                 </div>
 
                 <button

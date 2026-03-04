@@ -22,11 +22,13 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  // Refresh session if expired — keeps the cookie up-to-date
-  const { data: { session } } = await supabase.auth.getSession();
+  // Validate the JWT server-side (getUser() verifies with Supabase Auth, unlike getSession())
+  const { data: { user } } = await supabase.auth.getUser();
 
-  if (!session) {
-    return NextResponse.redirect(new URL('/login', request.url));
+  if (!user) {
+    const loginUrl = new URL('/login', request.url);
+    loginUrl.searchParams.set('redirect', request.nextUrl.pathname);
+    return NextResponse.redirect(loginUrl);
   }
 
   return response;

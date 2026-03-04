@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { FaCalendarAlt, FaChartLine, FaCheckCircle, FaTimes, FaExclamationTriangle, FaSearch, FaFilePdf, FaUser, FaMapMarkerAlt, FaClock, FaHashtag, FaMoneyBillWave, FaFileAlt } from 'react-icons/fa';
+import RoleGuard from '../../components/dashboard/RoleGuard';
 import { supabase } from '../../lib/supabase';
 
 type BookingStatus = 'Pending' | 'Active' | 'Completed' | 'Cancelled';
@@ -118,6 +119,7 @@ export default function BookingsPage() {
     };
 
     return (
+        <RoleGuard requiredModule="bookings">
         <div className="space-y-6">
 
             {/* Page Title */}
@@ -280,6 +282,7 @@ export default function BookingsPage() {
                 />
             )}
         </div>
+        </RoleGuard>
     );
 }
 

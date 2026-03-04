@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import RoleGuard from '../../components/dashboard/RoleGuard';
+import { supabase } from '../../lib/supabase';
 import { FaSearch, FaFilter, FaEye, FaEdit, FaPlus, FaTimes, FaSpinner, FaExclamationCircle, FaUserCircle, FaKey, FaEyeSlash, FaCheckCircle } from 'react-icons/fa';
 
 // ─── TypeScript Interfaces ───────────────────────────────────────
@@ -27,24 +28,32 @@ interface UserFormData {
     password?: string;
 }
 
-interface ApiResponse<T> {
-    success: boolean;
-    data?: T;
-    message?: string;
-    error?: string;
+// ─── Supabase Helpers ────────────────────────────────────────────
+
+const ROLE_MAP: Record<string, string> = {
+    'Client': 'customer',
+    'Staff': 'staff',
+    'Admin': 'admin',
+};
+
+const ROLE_DISPLAY_MAP: Record<string, UserRole> = {
+    'customer': 'Client',
+    'staff': 'Staff',
+    'admin': 'Admin',
+};
+
+function toDisplayUser(row: Record<string, unknown>): User {
+    const roleData = Array.isArray(row.user_roles) ? row.user_roles[0] : row.user_roles;
+    return {
+        id: row.user_id as string,
+        name: `${(row.first_name as string) ?? ''} ${(row.last_name as string) ?? ''}`.trim(),
+        email: row.email as string,
+        contactNumber: (row.phone_number as string) ?? '',
+        role: ROLE_DISPLAY_MAP[(roleData as Record<string, string>)?.role_name ?? 'customer'] ?? 'Client',
+        createdOn: new Date(row.created_at as string).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }),
+        status: 'active',
+    };
 }
-
-// ─── API Configuration ───────────────────────────────────────────
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
-
-const API_ENDPOINTS = {
-    GET_USERS: `${API_BASE_URL}/users`,
-    CREATE_USER: `${API_BASE_URL}/users`,
-    UPDATE_USER: (id: string) => `${API_BASE_URL}/users/${id}`,
-    DELETE_USER: (id: string) => `${API_BASE_URL}/users/${id}`,
-    RESET_PASSWORD: (id: string) => `${API_BASE_URL}/users/${id}/reset-password`,
-} as const;
 
 // ─── Sample Data (Fallback for Development) ──────────────────────
 
@@ -129,31 +138,28 @@ export default function UsersPage() {
         setError(null);
 
         try {
-            const response = await fetch(API_ENDPOINTS.GET_USERS, {
-                method: 'GET',
-                headers: {
-                    'Content-Type': 'application/json',
-                    // Add authentication headers if needed
-                    // 'Authorization': `Bearer ${token}`,
-                },
-                credentials: 'include',
-            });
+            const { data, error: fetchError } = await supabase
+                .from('users')
+                .select(`
+                    user_id,
+                    email,
+                    first_name,
+                    last_name,
+                    phone_number,
+                    created_at,
+                    user_roles (
+                        role_name
+                    )
+                `)
+                .order('created_at', { ascending: false });
 
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
+            if (fetchError) throw fetchError;
 
-            const result: ApiResponse<User[]> = await response.json();
-
-            if (result.success && result.data) {
-                setUsers(result.data);
-            } else {
-                throw new Error(result.error || 'Failed to fetch users');
-            }
+            setUsers((data ?? []).map(toDisplayUser));
         } catch (err) {
             console.error('Error fetching users:', err);
             setError('Unable to load users. Please try again later.');
-            
+
             // Fallback to sample data for development
             if (process.env.NODE_ENV === 'development') {
                 setUsers(SAMPLE_USERS);
@@ -203,45 +209,42 @@ export default function UsersPage() {
         setError(null);
 
         try {
-            const response = await fetch(API_ENDPOINTS.CREATE_USER, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    // 'Authorization': `Bearer ${token}`,
-                },
-                credentials: 'include',
-                body: JSON.stringify(formData),
-            });
+            // Look up role_id for the selected role
+            const supabaseRole = ROLE_MAP[formData.role] ?? 'customer';
+            const { data: roleRows } = await supabase
+                .from('user_roles')
+                .select('role_id')
+                .eq('role_name', supabaseRole)
+                .limit(1);
+            const roleId = roleRows?.[0]?.role_id ?? null;
 
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
+            const nameParts = formData.name.trim().split(/\s+/);
+            const firstName = nameParts[0] ?? '';
+            const lastName = nameParts.slice(1).join(' ') ?? '';
 
-            const result: ApiResponse<User> = await response.json();
+            const { data: inserted, error: insertErr } = await supabase
+                .from('users')
+                .insert([{
+                    email: formData.email,
+                    first_name: firstName,
+                    last_name: lastName,
+                    phone_number: formData.contactNumber,
+                    role_id: roleId,
+                }])
+                .select(`
+                    user_id, email, first_name, last_name, phone_number, created_at,
+                    user_roles ( role_name )
+                `)
+                .single();
 
-            if (result.success && result.data) {
-                setUsers(prev => [...prev, result.data!]);
-                setShowAddModal(false);
-                resetForm();
-            } else {
-                throw new Error(result.error || 'Failed to create user');
-            }
+            if (insertErr) throw insertErr;
+
+            setUsers(prev => [...prev, toDisplayUser(inserted)]);
+            setShowAddModal(false);
+            resetForm();
         } catch (err) {
             console.error('Error creating user:', err);
             setError('Failed to create user. Please try again.');
-            
-            // Development fallback
-            if (process.env.NODE_ENV === 'development') {
-                const newUser: User = {
-                    id: Date.now().toString(),
-                    ...formData,
-                    createdOn: new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }),
-                    status: 'active',
-                };
-                setUsers(prev => [...prev, newUser]);
-                setShowAddModal(false);
-                resetForm();
-            }
         } finally {
             setIsSubmitting(false);
         }
@@ -255,41 +258,43 @@ export default function UsersPage() {
         setError(null);
 
         try {
-            const response = await fetch(API_ENDPOINTS.UPDATE_USER(selectedUser.id), {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    // 'Authorization': `Bearer ${token}`,
-                },
-                credentials: 'include',
-                body: JSON.stringify(formData),
-            });
+            const supabaseRole = ROLE_MAP[formData.role] ?? 'customer';
+            const { data: roleRows } = await supabase
+                .from('user_roles')
+                .select('role_id')
+                .eq('role_name', supabaseRole)
+                .limit(1);
+            const roleId = roleRows?.[0]?.role_id ?? null;
 
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
+            const nameParts = formData.name.trim().split(/\s+/);
+            const firstName = nameParts[0] ?? '';
+            const lastName = nameParts.slice(1).join(' ') ?? '';
 
-            const result: ApiResponse<User> = await response.json();
+            const { data: updated, error: updateErr } = await supabase
+                .from('users')
+                .update({
+                    email: formData.email,
+                    first_name: firstName,
+                    last_name: lastName,
+                    phone_number: formData.contactNumber,
+                    role_id: roleId,
+                })
+                .eq('user_id', selectedUser.id)
+                .select(`
+                    user_id, email, first_name, last_name, phone_number, created_at,
+                    user_roles ( role_name )
+                `)
+                .single();
 
-            if (result.success && result.data) {
-                setUsers(prev => prev.map(u => u.id === selectedUser.id ? result.data! : u));
-                setShowEditModal(false);
-                setSelectedUser(null);
-                resetForm();
-            } else {
-                throw new Error(result.error || 'Failed to update user');
-            }
+            if (updateErr) throw updateErr;
+
+            setUsers(prev => prev.map(u => u.id === selectedUser.id ? toDisplayUser(updated) : u));
+            setShowEditModal(false);
+            setSelectedUser(null);
+            resetForm();
         } catch (err) {
             console.error('Error updating user:', err);
             setError('Failed to update user. Please try again.');
-            
-            // Development fallback
-            if (process.env.NODE_ENV === 'development') {
-                setUsers(prev => prev.map(u => u.id === selectedUser.id ? { ...u, ...formData } : u));
-                setShowEditModal(false);
-                setSelectedUser(null);
-                resetForm();
-            }
         } finally {
             setIsSubmitting(false);
         }
@@ -315,49 +320,24 @@ export default function UsersPage() {
         setError(null);
 
         try {
-            const response = await fetch(API_ENDPOINTS.RESET_PASSWORD(selectedUser.id), {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    // 'Authorization': `Bearer ${token}`,
-                },
-                credentials: 'include',
-                body: JSON.stringify({ newPassword }),
-            });
+            // Look up the user's email to send a password reset via Supabase Auth
+            const { error: resetErr } = await supabase.auth.resetPasswordForEmail(
+                selectedUser.email,
+                { redirectTo: `${window.location.origin}/reset-password` }
+            );
 
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
+            if (resetErr) throw resetErr;
 
-            const result: ApiResponse<{ message: string }> = await response.json();
-
-            if (result.success) {
-                setShowResetPasswordModal(false);
-                setSelectedUser(null);
-                setNewPassword('');
-                setConfirmPassword('');
-                setShowPassword(false);
-                setShowConfirmPassword(false);
-                // Show success message (you could add a success toast here)
-                alert('Password reset successfully!');
-            } else {
-                throw new Error(result.error || 'Failed to reset password');
-            }
+            setShowResetPasswordModal(false);
+            setSelectedUser(null);
+            setNewPassword('');
+            setConfirmPassword('');
+            setShowPassword(false);
+            setShowConfirmPassword(false);
+            alert('Password reset email sent successfully!');
         } catch (err) {
             console.error('Error resetting password:', err);
             setError('Failed to reset password. Please try again.');
-            
-            // Development fallback
-            if (process.env.NODE_ENV === 'development') {
-                console.log('Password reset (dev mode) for user:', selectedUser.id, 'New password:', newPassword);
-                setShowResetPasswordModal(false);
-                setSelectedUser(null);
-                setNewPassword('');
-                setConfirmPassword('');
-                setShowPassword(false);
-                setShowConfirmPassword(false);
-                alert('Password reset successfully! (Development mode)');
-            }
         } finally {
             setIsSubmitting(false);
         }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
+import RoleGuard from '../../components/dashboard/RoleGuard';
 import { supabase } from '../../lib/supabase';
 
 interface RedemptionHistory {
@@ -118,6 +119,7 @@ export default function VouchersPage() {
 
 
     return (
+        <RoleGuard requiredModule="vouchers">
         <div className="p-8 bg-gradient-to-br from-gray-50 via-slate-50 to-gray-100 min-h-screen">
             {/* Stats Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 animate-fade-in-up">
@@ -946,5 +948,6 @@ export default function VouchersPage() {
                 </div>
             )}
         </div>
+        </RoleGuard>
     );
 }
