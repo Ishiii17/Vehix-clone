@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '../../contexts/AuthContext';
+import { useAuthState, useAuthActions } from '../../contexts/AuthContext';
 import { UserRole } from '../../types/auth';
 
 interface RoleGuardProps {
@@ -18,7 +18,8 @@ export default function RoleGuard({
   requiredModule,
   fallbackUrl = '/login',
 }: RoleGuardProps) {
-  const { user, isLoading, hasRole, hasAccess } = useAuth();
+  const { user, isLoading } = useAuthState();
+  const { hasRole, hasAccess } = useAuthActions();
   const router = useRouter();
 
   useEffect(() => {

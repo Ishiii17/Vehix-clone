@@ -15,6 +15,8 @@ interface DateRangePickerProps {
   onChange: (value: DateRangeValue) => void;
 }
 
+const DAY_NAMES = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+
 const PRESETS = [
   { label: "Today", key: "today" },
   { label: "Yesterday", key: "yesterday" },
@@ -88,28 +90,6 @@ function CalendarPanel({ value, onChange, onClose }: DateRangePickerProps & { on
   // Calendar view state (which month acts as the left calendar)
   const [viewDate, setViewDate] = useState(new Date());
 
-  // Input states for custom range
-  const [startInput, setStartInput] = useState(
-    value.startDate ? value.startDate.toISOString().split('T')[0] : ''
-  );
-  const [endInput, setEndInput] = useState(
-    value.endDate ? value.endDate.toISOString().split('T')[0] : ''
-  );
-
-  // Derived state to sync inputs when props change
-  const [prevStart, setPrevStart] = useState(value.startDate);
-  const [prevEnd, setPrevEnd] = useState(value.endDate);
-
-  if (value.startDate !== prevStart) {
-    setPrevStart(value.startDate);
-    setStartInput(value.startDate ? value.startDate.toISOString().split('T')[0] : '');
-  }
-
-  if (value.endDate !== prevEnd) {
-    setPrevEnd(value.endDate);
-    setEndInput(value.endDate ? value.endDate.toISOString().split('T')[0] : '');
-  }
-
   // Helper to handle day click
   const handleDayClick = (date: Date) => {
     let newStart = value.startDate;
@@ -120,11 +100,8 @@ function CalendarPanel({ value, onChange, onClose }: DateRangePickerProps & { on
     if (value.key !== 'custom' || (value.startDate && value.endDate)) {
       newStart = date;
       newEnd = null;
-      setStartInput(date.toISOString().split('T')[0]);
-      setEndInput('');
     } else if (!value.startDate) {
       newStart = date;
-      setStartInput(date.toISOString().split('T')[0]);
     } else if (!value.endDate) {
       // If clicked date is before start, swap them
       if (date < value.startDate) {
@@ -133,8 +110,6 @@ function CalendarPanel({ value, onChange, onClose }: DateRangePickerProps & { on
       } else {
         newEnd = date;
       }
-      setStartInput(newStart!.toISOString().split('T')[0]);
-      setEndInput(newEnd!.toISOString().split('T')[0]);
     }
 
     onChange({
@@ -231,10 +206,10 @@ function CalendarPanel({ value, onChange, onClose }: DateRangePickerProps & { on
                 <FaCalendarAlt className="w-3.5 h-3.5" />
               </div>
               <input
+                key={value.startDate?.toISOString().split('T')[0] ?? ''}
                 type="date"
-                value={startInput}
+                defaultValue={value.startDate ? value.startDate.toISOString().split('T')[0] : ''}
                 onChange={(e) => {
-                  setStartInput(e.target.value);
                   const d = new Date(e.target.value);
                   if(!isNaN(d.getTime())) {
                     onChange({ ...value, key: 'custom', startDate: d });
@@ -251,11 +226,11 @@ function CalendarPanel({ value, onChange, onClose }: DateRangePickerProps & { on
                 <FaCalendarAlt className="w-3.5 h-3.5" />
               </div>
               <input
+                key={value.endDate?.toISOString().split('T')[0] ?? ''}
                 type="date"
-                value={endInput}
-                min={startInput}
+                defaultValue={value.endDate ? value.endDate.toISOString().split('T')[0] : ''}
+                min={value.startDate?.toISOString().split('T')[0] ?? ''}
                 onChange={(e) => {
-                  setEndInput(e.target.value);
                   const d = new Date(e.target.value);
                   if(!isNaN(d.getTime())) {
                     onChange({ ...value, key: 'custom', endDate: d });
@@ -356,6 +331,8 @@ function MonthCalendar({
   const isEnd = (d: Date) => endDate && d.getTime() === endDate.getTime();
   const isInRange = (d: Date) => startDate && endDate && d.getTime() > startDate.getTime() && d.getTime() < endDate.getTime();
 
+  const today = new Date();
+
   return (
     <div className="flex-1">
       <div className="flex items-center justify-between mb-4">
@@ -378,7 +355,7 @@ function MonthCalendar({
       </div>
 
       <div className="grid grid-cols-7 gap-y-1 text-center">
-        {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d => (
+        {DAY_NAMES.map(d => (
           <div key={d} className="text-xs font-medium text-gray-400 py-2">{d}</div>
         ))}
         {days.map((d, i) => {
@@ -388,7 +365,6 @@ function MonthCalendar({
           const start = isStart(d);
           const end = isEnd(d);
           const range = isInRange(d);
-          const today = new Date();
           const isToday = d.getDate() === today.getDate() && d.getMonth() === today.getMonth() && d.getFullYear() === today.getFullYear();
 
           return (

@@ -16,7 +16,7 @@ import {
     FaCog,
     FaSignOutAlt
 } from 'react-icons/fa';
-import { useAuth } from '../../contexts/AuthContext';
+import { useAuthState, useAuthActions } from '../../contexts/AuthContext';
 
 const menuItems = [
     { name: 'Dashboard', icon: FaThLarge, href: '/dashboard', module: 'dashboard' },
@@ -33,7 +33,8 @@ const menuItems = [
 export default function AdminSidebar() {
     const pathname = usePathname();
     const [isExpanded, setIsExpanded] = useState(false);
-    const { user, hasAccess, logout } = useAuth();
+    const { user } = useAuthState();
+    const { hasAccess, logout } = useAuthActions();
 
     // Filter menu items based on user permissions
     const visibleMenuItems = useMemo(() => {
@@ -53,10 +54,17 @@ export default function AdminSidebar() {
                 <div className={`relative hover:scale-75 transition-all duration-300 cursor-pointer ${isExpanded ? 'h-16 w-24' : 'h-8 w-8'
                     }`}>
                     <Image
-                        src={isExpanded ? "/images/Vehix_Logo_white.png" : "/icons/V - Icon_Logo.png"}
+                        src="/images/Vehix_Logo_white.png"
                         alt="VEHIX Admin"
                         fill
-                        className="object-contain"
+                        className={`object-contain transition-opacity duration-300 ${isExpanded ? 'opacity-100' : 'opacity-0'}`}
+                        priority
+                    />
+                    <Image
+                        src="/icons/V - Icon_Logo.png"
+                        alt=""
+                        fill
+                        className={`object-contain transition-opacity duration-300 ${isExpanded ? 'opacity-0' : 'opacity-100'}`}
                         priority
                     />
                 </div>

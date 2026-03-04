@@ -1,6 +1,32 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
+
+// ─── Shared click-outside: single global listener delegates to all handlers ───
+const _clickOutsideHandlers = new Set<(e: MouseEvent) => void>();
+
+function _initGlobalClickListener() {
+  if (typeof document === 'undefined') return;
+  document.addEventListener('mousedown', (e) => {
+    _clickOutsideHandlers.forEach((handler) => handler(e));
+  });
+}
+
+let _clickListenerReady = false;
+
+function useClickOutside(ref: React.RefObject<HTMLDivElement | null>, onClose: () => void) {
+  useEffect(() => {
+    if (!_clickListenerReady) {
+      _clickListenerReady = true;
+      _initGlobalClickListener();
+    }
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    };
+    _clickOutsideHandlers.add(handler);
+    return () => { _clickOutsideHandlers.delete(handler); };
+  }, []); // safe: ref is stable, setOpen setter from useState is stable
+}
 import { FaFileAlt } from 'react-icons/fa';
 import RoleGuard from '../../components/dashboard/RoleGuard';
 
@@ -118,13 +144,7 @@ function FilterDropdown({ label, options, value, onChange, dotColors, buttonStyl
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
+  useClickOutside(ref, () => setOpen(false));
 
   const allLabel = `All ${label}`;
   const activeStyle = value && buttonStyles?.[value]
@@ -177,12 +197,12 @@ export default function SystemLogsPage() {
   const [severityFilter, setSeverityFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
-  const filteredLogs = LOGS.filter(log => {
+  const filteredLogs = useMemo(() => LOGS.filter(log => {
     if (categoryFilter && log.category !== categoryFilter) return false;
     if (severityFilter && log.severity !== severityFilter) return false;
     if (statusFilter && log.status !== statusFilter) return false;
     return true;
-  });
+  }), [categoryFilter, severityFilter, statusFilter]);
 
   return (
     <RoleGuard requiredModule="system-logs">

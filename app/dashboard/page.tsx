@@ -1,5 +1,3 @@
-'use client';
-
 import Link from 'next/link';
 import { FaDollarSign, FaCalendarCheck, FaCar, FaCheck, FaArrowUp, FaClock, FaExclamationTriangle, FaArrowRight, FaArrowDown } from 'react-icons/fa';
 

@@ -1,7 +1,7 @@
 'use client';
 
 
-import { useState, useEffect } from 'react';
+import { useState, useReducer, useMemo } from 'react';
 import { FaCar, FaSearch, FaFilter, FaEdit, FaWrench, FaPlus, FaTimes, FaCamera, FaCheckCircle, FaEye, FaBell, FaBan, FaMapMarkerAlt, FaCog, FaCalendarAlt } from 'react-icons/fa';
 
 
@@ -250,27 +250,112 @@ type VehicleData = typeof VEHICLES[number];
 type MaintenanceRecord = typeof MAINTENANCE_RECORDS[number];
 type InspectionRecord = typeof INSPECTIONS[number];
 
+// ─── Modal State Reducer ────────────────────────────────────────────────────
+
+type ModalState = {
+    viewVehicle: VehicleData | null;
+    editVehicle: VehicleData | null;
+    showAddVehicle: boolean;
+    maintenanceVehicle: VehicleData | null;
+    showAddMaintenance: boolean;
+    editRecord: MaintenanceRecord | null;
+    viewRecord: MaintenanceRecord | null;
+    viewInspection: InspectionRecord | null;
+    editInspection: InspectionRecord | null;
+    changeStatusVehicle: VehicleData | null;
+    showAddInspection: boolean;
+    successMessage: string;
+};
+
+type ModalAction =
+    | { type: 'VIEW_VEHICLE'; payload: VehicleData }
+    | { type: 'CLOSE_VIEW_VEHICLE' }
+    | { type: 'EDIT_VEHICLE'; payload: VehicleData }
+    | { type: 'ADD_VEHICLE' }
+    | { type: 'CLOSE_VEHICLE_FORM' }
+    | { type: 'VEHICLE_FORM_SUCCESS'; payload: string }
+    | { type: 'SET_MAINTENANCE_VEHICLE'; payload: VehicleData }
+    | { type: 'ADD_MAINTENANCE' }
+    | { type: 'VIEW_RECORD'; payload: MaintenanceRecord }
+    | { type: 'CLOSE_VIEW_RECORD' }
+    | { type: 'EDIT_RECORD'; payload: MaintenanceRecord }
+    | { type: 'CLOSE_MAINTENANCE_FORM' }
+    | { type: 'MAINTENANCE_FORM_SUCCESS'; payload: string }
+    | { type: 'CHANGE_STATUS'; payload: VehicleData }
+    | { type: 'CLOSE_STATUS' }
+    | { type: 'STATUS_SUCCESS'; payload: string }
+    | { type: 'VIEW_INSPECTION'; payload: InspectionRecord }
+    | { type: 'CLOSE_VIEW_INSPECTION' }
+    | { type: 'EDIT_INSPECTION'; payload: InspectionRecord }
+    | { type: 'CLOSE_INSPECTION_FORM' }
+    | { type: 'INSPECTION_FORM_SUCCESS'; payload: string }
+    | { type: 'ADD_INSPECTION' }
+    | { type: 'CLOSE_ADD_INSPECTION' }
+    | { type: 'ADD_INSPECTION_SUCCESS'; payload: string }
+    | { type: 'CLEAR_SUCCESS' };
+
+const initialModalState: ModalState = {
+    viewVehicle: null,
+    editVehicle: null,
+    showAddVehicle: false,
+    maintenanceVehicle: null,
+    showAddMaintenance: false,
+    editRecord: null,
+    viewRecord: null,
+    viewInspection: null,
+    editInspection: null,
+    changeStatusVehicle: null,
+    showAddInspection: false,
+    successMessage: '',
+};
+
+function modalReducer(state: ModalState, action: ModalAction): ModalState {
+    switch (action.type) {
+        // Vehicle
+        case 'VIEW_VEHICLE': return { ...state, viewVehicle: action.payload };
+        case 'CLOSE_VIEW_VEHICLE': return { ...state, viewVehicle: null };
+        case 'EDIT_VEHICLE': return { ...state, editVehicle: action.payload, viewVehicle: null };
+        case 'ADD_VEHICLE': return { ...state, showAddVehicle: true };
+        case 'CLOSE_VEHICLE_FORM': return { ...state, showAddVehicle: false, editVehicle: null };
+        case 'VEHICLE_FORM_SUCCESS': return { ...state, showAddVehicle: false, editVehicle: null, successMessage: action.payload };
+        // Maintenance
+        case 'SET_MAINTENANCE_VEHICLE': return { ...state, maintenanceVehicle: action.payload };
+        case 'ADD_MAINTENANCE': return { ...state, showAddMaintenance: true };
+        case 'VIEW_RECORD': return { ...state, viewRecord: action.payload };
+        case 'CLOSE_VIEW_RECORD': return { ...state, viewRecord: null };
+        case 'EDIT_RECORD': return { ...state, editRecord: action.payload, viewRecord: null };
+        case 'CLOSE_MAINTENANCE_FORM': return { ...state, maintenanceVehicle: null, showAddMaintenance: false, editRecord: null };
+        case 'MAINTENANCE_FORM_SUCCESS': return { ...state, maintenanceVehicle: null, showAddMaintenance: false, editRecord: null, successMessage: action.payload };
+        // Status
+        case 'CHANGE_STATUS': return { ...state, changeStatusVehicle: action.payload };
+        case 'CLOSE_STATUS': return { ...state, changeStatusVehicle: null };
+        case 'STATUS_SUCCESS': return { ...state, changeStatusVehicle: null, successMessage: action.payload };
+        // Inspection
+        case 'VIEW_INSPECTION': return { ...state, viewInspection: action.payload };
+        case 'CLOSE_VIEW_INSPECTION': return { ...state, viewInspection: null };
+        case 'EDIT_INSPECTION': return { ...state, editInspection: action.payload, viewInspection: null };
+        case 'CLOSE_INSPECTION_FORM': return { ...state, editInspection: null };
+        case 'INSPECTION_FORM_SUCCESS': return { ...state, editInspection: null, successMessage: action.payload };
+        case 'ADD_INSPECTION': return { ...state, showAddInspection: true };
+        case 'CLOSE_ADD_INSPECTION': return { ...state, showAddInspection: false };
+        case 'ADD_INSPECTION_SUCCESS': return { ...state, showAddInspection: false, successMessage: action.payload };
+        // Success modal
+        case 'CLEAR_SUCCESS': return { ...state, successMessage: '' };
+        default: return state;
+    }
+}
+
 
 export default function FleetPage() {
     const [activeTab, setActiveTab] = useState<'vehicle' | 'inspections' | 'maintenance'>('vehicle');
     const [searchQuery, setSearchQuery] = useState('');
-    const [viewVehicle, setViewVehicle] = useState<VehicleData | null>(null);
-    const [editVehicle, setEditVehicle] = useState<VehicleData | null>(null); // Used for editing
-    const [showAddVehicle, setShowAddVehicle] = useState(false); // Used for adding
-    const [maintenanceVehicle, setMaintenanceVehicle] = useState<VehicleData | null>(null);
-    const [showAddMaintenance, setShowAddMaintenance] = useState(false);
-    const [editRecord, setEditRecord] = useState<MaintenanceRecord | null>(null);
-    const [viewRecord, setViewRecord] = useState<MaintenanceRecord | null>(null);
-    const [viewInspection, setViewInspection] = useState<InspectionRecord | null>(null);
-    const [editInspection, setEditInspection] = useState<InspectionRecord | null>(null);
-    const [changeStatusVehicle, setChangeStatusVehicle] = useState<VehicleData | null>(null);
-    const [showAddInspection, setShowAddInspection] = useState(false);
-    const [successMessage, setSuccessMessage] = useState('');
-
-
-    const showSuccess = (message: string) => {
-        setSuccessMessage(message);
-    };
+    const [modals, dispatch] = useReducer(modalReducer, initialModalState);
+    const {
+        viewVehicle, editVehicle, showAddVehicle,
+        maintenanceVehicle, showAddMaintenance, editRecord, viewRecord,
+        viewInspection, editInspection, changeStatusVehicle,
+        showAddInspection, successMessage,
+    } = modals;
 
 
     const tabs = [
@@ -369,21 +454,21 @@ export default function FleetPage() {
                 <VehicleManagementTab
                     searchQuery={searchQuery}
                     setSearchQuery={setSearchQuery}
-                    onViewVehicle={setViewVehicle}
-                    onEditVehicle={setEditVehicle}
-                    onAddVehicle={() => setShowAddVehicle(true)}
-                    onMaintenanceVehicle={setMaintenanceVehicle}
+                    onViewVehicle={(v) => dispatch({ type: 'VIEW_VEHICLE', payload: v })}
+                    onEditVehicle={(v) => dispatch({ type: 'EDIT_VEHICLE', payload: v })}
+                    onAddVehicle={() => dispatch({ type: 'ADD_VEHICLE' })}
+                    onMaintenanceVehicle={(v) => dispatch({ type: 'SET_MAINTENANCE_VEHICLE', payload: v })}
                 />
             ) : activeTab === 'inspections' ? (
                 <VehicleInspectionsTab
-                    onViewInspection={setViewInspection}
-                    onChangeStatus={setChangeStatusVehicle}
-                    onAddInspection={() => setShowAddInspection(true)}
+                    onViewInspection={(i) => dispatch({ type: 'VIEW_INSPECTION', payload: i })}
+                    onChangeStatus={(v) => dispatch({ type: 'CHANGE_STATUS', payload: v })}
+                    onAddInspection={() => dispatch({ type: 'ADD_INSPECTION' })}
                 />
             ) : (
                 <MaintenanceRecordsTab
-                    onAddRecord={() => setShowAddMaintenance(true)}
-                    onViewRecord={setViewRecord}
+                    onAddRecord={() => dispatch({ type: 'ADD_MAINTENANCE' })}
+                    onViewRecord={(r) => dispatch({ type: 'VIEW_RECORD', payload: r })}
                 />
             )}
 
@@ -392,11 +477,8 @@ export default function FleetPage() {
             {viewVehicle && (
                 <ViewVehicleModal
                     vehicle={viewVehicle}
-                    onClose={() => setViewVehicle(null)}
-                    onEdit={() => {
-                        setEditVehicle(viewVehicle);
-                        setViewVehicle(null);
-                    }}
+                    onClose={() => dispatch({ type: 'CLOSE_VIEW_VEHICLE' })}
+                    onEdit={() => dispatch({ type: 'EDIT_VEHICLE', payload: viewVehicle })}
                 />
             )}
 
@@ -405,12 +487,8 @@ export default function FleetPage() {
             {(showAddVehicle || editVehicle) && (
                 <AddVehicleModal
                     vehicle={editVehicle}
-                    onClose={() => { setShowAddVehicle(false); setEditVehicle(null); }}
-                    onSuccess={() => {
-                        setShowAddVehicle(false);
-                        setEditVehicle(null);
-                        showSuccess(editVehicle ? 'Vehicle updated successfully' : 'Vehicle added successfully');
-                    }}
+                    onClose={() => dispatch({ type: 'CLOSE_VEHICLE_FORM' })}
+                    onSuccess={() => dispatch({ type: 'VEHICLE_FORM_SUCCESS', payload: editVehicle ? 'Vehicle updated successfully' : 'Vehicle added successfully' })}
                 />
             )}
 
@@ -419,11 +497,8 @@ export default function FleetPage() {
             {viewRecord && (
                 <ViewMaintenanceModal
                     record={viewRecord}
-                    onClose={() => setViewRecord(null)}
-                    onEdit={() => {
-                        setViewRecord(null);
-                        setEditRecord(viewRecord);
-                    }}
+                    onClose={() => dispatch({ type: 'CLOSE_VIEW_RECORD' })}
+                    onEdit={() => dispatch({ type: 'EDIT_RECORD', payload: viewRecord })}
                 />
             )}
 
@@ -433,13 +508,8 @@ export default function FleetPage() {
                 <AddMaintenanceModal
                     preselectedVehicleId={maintenanceVehicle?.id}
                     existingRecord={editRecord}
-                    onClose={() => { setMaintenanceVehicle(null); setShowAddMaintenance(false); setEditRecord(null); }}
-                    onSuccess={() => {
-                        setMaintenanceVehicle(null);
-                        setShowAddMaintenance(false);
-                        setEditRecord(null);
-                        showSuccess(editRecord ? 'Maintenance record updated successfully' : 'Maintenance record created successfully');
-                    }}
+                    onClose={() => dispatch({ type: 'CLOSE_MAINTENANCE_FORM' })}
+                    onSuccess={() => dispatch({ type: 'MAINTENANCE_FORM_SUCCESS', payload: editRecord ? 'Maintenance record updated successfully' : 'Maintenance record created successfully' })}
                 />
             )}
 
@@ -448,11 +518,8 @@ export default function FleetPage() {
             {changeStatusVehicle && (
                 <ChangeVehicleStatusModal
                     vehicle={changeStatusVehicle}
-                    onClose={() => setChangeStatusVehicle(null)}
-                    onConfirm={(newStatus) => {
-                        setChangeStatusVehicle(null);
-                        showSuccess(`Vehicle status changed to ${newStatus}`);
-                    }}
+                    onClose={() => dispatch({ type: 'CLOSE_STATUS' })}
+                    onConfirm={(newStatus) => dispatch({ type: 'STATUS_SUCCESS', payload: `Vehicle status changed to ${newStatus}` })}
                 />
             )}
 
@@ -461,11 +528,8 @@ export default function FleetPage() {
             {viewInspection && (
                 <ViewInspectionModal
                     inspection={viewInspection}
-                    onClose={() => setViewInspection(null)}
-                    onEdit={() => {
-                        setEditInspection(viewInspection);
-                        setViewInspection(null);
-                    }}
+                    onClose={() => dispatch({ type: 'CLOSE_VIEW_INSPECTION' })}
+                    onEdit={() => dispatch({ type: 'EDIT_INSPECTION', payload: viewInspection })}
                 />
             )}
 
@@ -474,11 +538,8 @@ export default function FleetPage() {
             {editInspection && (
                 <EditInspectionModal
                     inspection={editInspection}
-                    onClose={() => setEditInspection(null)}
-                    onSave={() => {
-                        setEditInspection(null);
-                        showSuccess('Inspection details updated successfully');
-                    }}
+                    onClose={() => dispatch({ type: 'CLOSE_INSPECTION_FORM' })}
+                    onSave={() => dispatch({ type: 'INSPECTION_FORM_SUCCESS', payload: 'Inspection details updated successfully' })}
                 />
             )}
 
@@ -486,14 +547,9 @@ export default function FleetPage() {
             {/* Add New Inspection Modal */}
             {showAddInspection && (
                 <AddInspectionModal
-                    onClose={() => setShowAddInspection(false)}
-                    onReject={() => {
-                        setShowAddInspection(false);
-                    }}
-                    onApprove={() => {
-                        setShowAddInspection(false);
-                        showSuccess('Inspection approved successfully');
-                    }}
+                    onClose={() => dispatch({ type: 'CLOSE_ADD_INSPECTION' })}
+                    onReject={() => dispatch({ type: 'CLOSE_ADD_INSPECTION' })}
+                    onApprove={() => dispatch({ type: 'ADD_INSPECTION_SUCCESS', payload: 'Inspection approved successfully' })}
                 />
             )}
 
@@ -502,7 +558,7 @@ export default function FleetPage() {
             {successMessage && (
                 <SuccessModal
                     message={successMessage}
-                    onClose={() => setSuccessMessage('')}
+                    onClose={() => dispatch({ type: 'CLEAR_SUCCESS' })}
                 />
             )}
         </div>
@@ -527,11 +583,17 @@ function VehicleManagementTab({
     onAddVehicle: () => void;
     onMaintenanceVehicle: (v: VehicleData) => void;
 }) {
-    const filteredVehicles = VEHICLES.filter(v =>
-        v.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        v.brand.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        v.model.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        v.licensePlate.toLowerCase().includes(searchQuery.toLowerCase())
+    const filteredVehicles = useMemo(() =>
+        VEHICLES.filter(v => {
+            const q = searchQuery.toLowerCase();
+            return (
+                v.id.toLowerCase().includes(q) ||
+                v.brand.toLowerCase().includes(q) ||
+                v.model.toLowerCase().includes(q) ||
+                v.licensePlate.toLowerCase().includes(q)
+            );
+        }),
+        [searchQuery]
     );
 
 

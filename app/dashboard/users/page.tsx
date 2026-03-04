@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import RoleGuard from '../../components/dashboard/RoleGuard';
 import { FaSearch, FaFilter, FaEye, FaEdit, FaPlus, FaTimes, FaSpinner, FaExclamationCircle, FaUserCircle, FaKey, FaEyeSlash, FaCheckCircle } from 'react-icons/fa';
 
@@ -92,7 +92,6 @@ const SAMPLE_USERS: User[] = [
 export default function UsersPage() {
     // State Management
     const [users, setUsers] = useState<User[]>([]);
-    const [filteredUsers, setFilteredUsers] = useState<User[]>([]);
     const [activeTab, setActiveTab] = useState<FilterTab>('All');
     const [searchQuery, setSearchQuery] = useState('');
     const [isLoading, setIsLoading] = useState(true);
@@ -124,10 +123,6 @@ export default function UsersPage() {
     useEffect(() => {
         fetchUsers();
     }, []);
-
-    useEffect(() => {
-        filterUsers();
-    }, [users, activeTab, searchQuery]);
 
     const fetchUsers = async () => {
         setIsLoading(true);
@@ -170,7 +165,7 @@ export default function UsersPage() {
 
     // ─── Filtering Logic ─────────────────────────────────────────
 
-    const filterUsers = () => {
+    const filteredUsers = useMemo(() => {
         let filtered = [...users];
 
         // Filter by role tab
@@ -197,8 +192,8 @@ export default function UsersPage() {
             );
         }
 
-        setFilteredUsers(filtered);
-    };
+        return filtered;
+    }, [users, activeTab, searchQuery]);
 
     // ─── CRUD Operations ─────────────────────────────────────────
 

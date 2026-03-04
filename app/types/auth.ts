@@ -8,15 +8,20 @@ export interface User {
   avatar?: string;
 }
 
-export interface AuthContextType {
+export interface AuthStateContextType {
   user: User | null;
   isLoading: boolean;
+}
+
+export interface AuthActionsContextType {
   login: (email: string, password: string) => Promise<User | null>;
-  signUp: (email: string, password: string, userData: any) => Promise<void>;
+  signUp: (email: string, password: string, userData: Record<string, string>) => Promise<void>;
   logout: () => void;
   hasRole: (roles: UserRole[]) => boolean;
   hasAccess: (module: string) => boolean;
 }
+
+export interface AuthContextType extends AuthStateContextType, AuthActionsContextType {}
 
 // Define which modules each role can access
 export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
@@ -27,7 +32,6 @@ export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
     'analytics',
     'fleet',
     'users',
-    'vouchers',
     'vouchers',
     'settings',
     'system-logs',

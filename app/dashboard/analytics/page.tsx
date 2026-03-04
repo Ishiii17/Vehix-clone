@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useTransition } from 'react';
 import RoleGuard from '../../components/dashboard/RoleGuard';
 import {
   FaChartLine, FaShoppingCart, FaCar, FaChartBar, FaArrowUp, FaArrowDown,
@@ -99,15 +99,15 @@ function getChartDataForRange(range: DateRangeValue): {
   }
 
   // Monthly/Weekly view
-  let data = WEEKLY_TREND_THIS_MONTH;
+  let data: Record<string, unknown>[] = WEEKLY_TREND_THIS_MONTH;
   let label = 'This Month';
 
   if (range.key === 'last_month') {
     data = WEEKLY_TREND_LAST_MONTH;
     label = 'Last Month';
   } else if (range.key === 'this_year') {
-    data = SALES_TREND as any;
-    label = 'Full Year (2026)';
+    data = SALES_TREND;
+    label = `Full Year (${new Date().getFullYear()})`;
     return {
       data,
       label,
@@ -117,15 +117,15 @@ function getChartDataForRange(range: DateRangeValue): {
     };
   } else if (range.key === 'custom') {
     label = 'Selected Period';
-    // Use weekly trend as base for longer custom ranges
+    // Falls through with this-month weekly data as the closest approximation
   }
 
   return {
     data,
     label,
     labelKey: 'week',
-    maxIncome: Math.max(...data.map(d => d.income)) + 50000,
-    maxBookings: Math.max(...data.map(d => d.bookings)) + 4,
+    maxIncome: Math.max(...data.map(d => Number(d.income))) + 50000,
+    maxBookings: Math.max(...data.map(d => Number(d.bookings))) + 4,
   };
 }
 
@@ -309,8 +309,16 @@ function DonutChart({ segments }: { segments: { label: string; value: number; co
 
 // ─── Main Page ──────────────────────────────────────────────
 
+const TABS = [
+  { id: 'overview' as const, name: 'Overview', icon: FaChartLine },
+  { id: 'sales' as const, name: 'Sales', icon: FaShoppingCart },
+  { id: 'fleet' as const, name: 'Fleet', icon: FaCar },
+  { id: 'metrics' as const, name: 'Metrics', icon: FaChartBar },
+] as const;
+
 export default function AnalyticsPage() {
   const [activeTab, setActiveTab] = useState<'overview' | 'sales' | 'fleet' | 'metrics'>('overview');
+  const [isPending, startTransition] = useTransition();
   const [dateRange, setDateRange] = useState<DateRangeValue>({
     key: 'this_month',
     label: 'This Month',
@@ -318,25 +326,18 @@ export default function AnalyticsPage() {
     endDate: new Date()
   });
 
-  const tabs = [
-    { id: 'overview' as const, name: 'Overview', icon: FaChartLine },
-    { id: 'sales' as const, name: 'Sales', icon: FaShoppingCart },
-    { id: 'fleet' as const, name: 'Fleet', icon: FaCar },
-    { id: 'metrics' as const, name: 'Metrics', icon: FaChartBar },
-  ];
-
   return (
     <RoleGuard requiredModule="analytics">
       <div className="space-y-5">
         {/* Tabs & Date Filter */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-gray-200 gap-4">
           <div className="flex gap-0.5 overflow-x-auto">
-            {tabs.map((tab) => {
+            {TABS.map((tab) => {
               const Icon = tab.icon;
               return (
                 <button
                   key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => startTransition(() => setActiveTab(tab.id))}
                   className={`px-5 py-3 text-sm font-semibold flex items-center gap-2 border-b-2 transition-all whitespace-nowrap ${
                     activeTab === tab.id
                       ? 'border-primary text-primary bg-primary/5'
@@ -355,7 +356,7 @@ export default function AnalyticsPage() {
         </div>
 
         {/* Tab Content */}
-        <div>
+        <div className={isPending ? 'opacity-60 pointer-events-none transition-opacity duration-150' : ''}>
           {activeTab === 'overview' && <OverviewTab dateRange={dateRange} />}
           {activeTab === 'sales' && <SalesTab dateRange={dateRange} />}
           {activeTab === 'fleet' && <FleetTab dateRange={dateRange} />}
@@ -370,26 +371,16 @@ export default function AnalyticsPage() {
 
 function OverviewTab({ dateRange }: { dateRange: DateRangeValue }) {
   const [chartMode, setChartMode] = useState<'bookings' | 'income'>('income');
-  
-  const chartData = getChartDataForRange(dateRange);
-  const scaledIncome = scaleValue(1488000, dateRange);
-  const scaledBookings = scaleValue(124, dateRange);
-  const totalChartIncome = chartData.data.reduce((a: number, b) => a + Number(b.income), 0);
-  const totalChartBookings = chartData.data.reduce((a: number, b) => a + Number(b.bookings), 0);
 
-  // Scale booking status for the date range
-  const scaledBookingStatus = BOOKING_STATUS.map(s => ({
-    ...s,
-    count: scaleValue(s.count, dateRange),
-  }));
-
-  // Scale top vehicles for the date range
-  const scaledTopVehicles = TOP_VEHICLES.slice(0, 5).map(v => ({
-    ...v,
-    bookings: scaleValue(v.bookings, dateRange),
-  }));
-  const maxVehicleBookings = Math.max(...scaledTopVehicles.map(v => v.bookings), 1);
-  const label = getDateRangeLabel(dateRange);
+  const chartData = useMemo(() => getChartDataForRange(dateRange), [dateRange]);
+  const scaledIncome = useMemo(() => scaleValue(1488000, dateRange), [dateRange]);
+  const scaledBookings = useMemo(() => scaleValue(124, dateRange), [dateRange]);
+  const totalChartIncome = useMemo(() => chartData.data.reduce((a: number, b) => a + Number(b.income), 0), [chartData]);
+  const totalChartBookings = useMemo(() => chartData.data.reduce((a: number, b) => a + Number(b.bookings), 0), [chartData]);
+  const scaledBookingStatus = useMemo(() => BOOKING_STATUS.map(s => ({ ...s, count: scaleValue(s.count, dateRange) })), [dateRange]);
+  const scaledTopVehicles = useMemo(() => TOP_VEHICLES.slice(0, 5).map(v => ({ ...v, bookings: scaleValue(v.bookings, dateRange) })), [dateRange]);
+  const maxVehicleBookings = useMemo(() => Math.max(...scaledTopVehicles.map(v => v.bookings), 1), [scaledTopVehicles]);
+  const label = useMemo(() => getDateRangeLabel(dateRange), [dateRange]);
 
   return (
     <div className="space-y-5">
@@ -454,30 +445,25 @@ function SalesTab({ dateRange }: { dateRange: DateRangeValue }) {
   const [salesView, setSalesView] = useState('monthly');
   const [salesMetric, setSalesMetric] = useState<'bookings' | 'income'>('income');
 
-  const chartData = getChartDataForRange(dateRange);
-  // When in "monthly" mode, use the range-appropriate data; when "weekly" mode, always use WEEKLY_SALES
+  const chartData = useMemo(() => getChartDataForRange(dateRange), [dateRange]);
   const isWeeklyView = salesView === 'weekly';
-  const currentData = isWeeklyView ? WEEKLY_SALES as Record<string, unknown>[] : chartData.data;
+  const currentData = useMemo(() => isWeeklyView ? WEEKLY_SALES as Record<string, unknown>[] : chartData.data, [isWeeklyView, chartData]);
   const currentLabelKey = isWeeklyView ? 'day' : chartData.labelKey;
   const currentMaxIncome = isWeeklyView ? 420000 : chartData.maxIncome;
   const currentMaxBookings = isWeeklyView ? 32 : chartData.maxBookings;
-  const totalIncome = currentData.reduce((sum: number, item) => sum + Number(item.income), 0);
-  const totalBookings = currentData.reduce((sum: number, item) => sum + Number(item.bookings), 0);
-
-  // Scale KPI values
-  const scaledKPIIncome = scaleValue(1488000, dateRange);
-  const scaledKPIBookings = scaleValue(124, dateRange);
-  const scaledNewCustomers = scaleValue(52, dateRange);
-  const scaledReturning = scaleValue(72, dateRange);
-
-  // Scale sales by vehicle
-  const scaledSalesByVehicle = SALES_BY_VEHICLE.map(v => ({
+  const totalIncome = useMemo(() => currentData.reduce((sum: number, item) => sum + Number(item.income), 0), [currentData]);
+  const totalBookings = useMemo(() => currentData.reduce((sum: number, item) => sum + Number(item.bookings), 0), [currentData]);
+  const scaledKPIIncome = useMemo(() => scaleValue(1488000, dateRange), [dateRange]);
+  const scaledKPIBookings = useMemo(() => scaleValue(124, dateRange), [dateRange]);
+  const scaledNewCustomers = useMemo(() => scaleValue(52, dateRange), [dateRange]);
+  const scaledReturning = useMemo(() => scaleValue(72, dateRange), [dateRange]);
+  const scaledSalesByVehicle = useMemo(() => SALES_BY_VEHICLE.map(v => ({
     ...v,
     bookings: scaleValue(v.bookings, dateRange),
     income: scaleValue(v.income, dateRange),
-  }));
-  const maxVehicleIncome = Math.max(...scaledSalesByVehicle.map(v => v.income), 1);
-  const label = getDateRangeLabel(dateRange);
+  })), [dateRange]);
+  const maxVehicleIncome = useMemo(() => Math.max(...scaledSalesByVehicle.map(v => v.income), 1), [scaledSalesByVehicle]);
+  const label = useMemo(() => getDateRangeLabel(dateRange), [dateRange]);
 
   return (
     <div className="space-y-5">
@@ -621,15 +607,19 @@ function FleetTab({ dateRange }: { dateRange: DateRangeValue }) {
     return vehicles;
   }, [fleetSort, statusFilter, searchQuery]);
 
-  const statusCounts = {
-    all: FLEET_VEHICLES.length,
-    available: FLEET_VEHICLES.filter(v => v.status === 'available').length,
-    rented: FLEET_VEHICLES.filter(v => v.status === 'rented').length,
-    maintenance: FLEET_VEHICLES.filter(v => v.status === 'maintenance').length,
-    out_of_service: FLEET_VEHICLES.filter(v => v.status === 'out_of_service').length,
-  };
-
-  const avgUtilization = Math.round(FLEET_VEHICLES.reduce((a, b) => a + b.utilization, 0) / FLEET_VEHICLES.length);
+  const { statusCounts, avgUtilization } = useMemo(() => {
+    const counts = { all: 0, available: 0, rented: 0, maintenance: 0, out_of_service: 0 };
+    let totalUtil = 0;
+    for (const v of FLEET_VEHICLES) {
+      counts.all++;
+      if (v.status === 'available') counts.available++;
+      else if (v.status === 'rented') counts.rented++;
+      else if (v.status === 'maintenance') counts.maintenance++;
+      else if (v.status === 'out_of_service') counts.out_of_service++;
+      totalUtil += v.utilization;
+    }
+    return { statusCounts: counts, avgUtilization: Math.round(totalUtil / FLEET_VEHICLES.length) };
+  }, []);
 
   // Scale top vehicles for the date range
   const scaledTopVehicles = TOP_VEHICLES.slice(0, 6).map(v => ({
@@ -818,9 +808,9 @@ function MetricsTab({ dateRange }: { dateRange: DateRangeValue }) {
         <SectionCard title={`Customer Types — ${label}`}>
           <div className="grid grid-cols-3 gap-4 mb-5">
             {[
-              { label: 'One-time', value: scaleValue(174, dateRange.key as any), color: 'text-gray-600', bg: 'bg-gray-100' },
-              { label: 'Regular (2-5)', value: scaleValue(198, dateRange.key as any), color: 'text-blue-600', bg: 'bg-blue-50' },
-              { label: 'VIP (6+)', value: scaleValue(84, dateRange.key as any), color: 'text-amber-600', bg: 'bg-amber-50' },
+              { label: 'One-time', value: scaleValue(174, dateRange), color: 'text-gray-600', bg: 'bg-gray-100' },
+              { label: 'Regular (2-5)', value: scaleValue(198, dateRange), color: 'text-blue-600', bg: 'bg-blue-50' },
+              { label: 'VIP (6+)', value: scaleValue(84, dateRange), color: 'text-amber-600', bg: 'bg-amber-50' },
             ].map((seg, i) => (
               <div key={i} className={`${seg.bg} rounded-xl p-4 text-center`}>
                 <div className={`text-2xl font-bold ${seg.color}`}>{seg.value}</div>

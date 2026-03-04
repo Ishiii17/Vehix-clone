@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import Header from '../components/dashboard/Header';
 import Sidebar from '../components/dashboard/Sidebar';
 import RoleGuard from '../components/dashboard/RoleGuard';
@@ -20,7 +21,13 @@ export default function DashboardLayout({
 
                     {/* Page Content */}
                     <main className="flex-1 p-8 overflow-y-auto">
-                        {children}
+                        <Suspense fallback={
+                            <div className="flex items-center justify-center h-64">
+                                <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary" />
+                            </div>
+                        }>
+                            {children}
+                        </Suspense>
                     </main>
                 </div>
             </div>

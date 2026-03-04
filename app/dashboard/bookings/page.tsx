@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { FaCalendarAlt, FaChartLine, FaCheckCircle, FaTimes, FaExclamationTriangle, FaSearch, FaFilePdf, FaUser, FaMapMarkerAlt, FaClock, FaHashtag, FaMoneyBillWave, FaFileAlt } from 'react-icons/fa';
 
 // Placeholder data — replace with API calls
@@ -60,9 +60,10 @@ export default function BookingsPage() {
 
     const filters: FilterTab[] = ['All', 'Pending', 'Active', 'Completed', 'Cancelled'];
 
-    const filteredBookings = activeFilter === 'All'
-        ? BOOKINGS
-        : BOOKINGS.filter(b => b.status === activeFilter);
+    const filteredBookings = useMemo(
+        () => activeFilter === 'All' ? BOOKINGS : BOOKINGS.filter(b => b.status === activeFilter),
+        [activeFilter]
+    );
 
     const showSuccess = (message: string) => {
         setSuccessMessage(message);

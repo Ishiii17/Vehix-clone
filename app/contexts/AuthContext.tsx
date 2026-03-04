@@ -1,11 +1,12 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
-import { User, UserRole, AuthContextType, ROLE_PERMISSIONS } from '../types/auth';
+import { createContext, useContext, useState, useEffect, useRef, useCallback, ReactNode } from 'react';
+import { User, UserRole, AuthContextType, AuthStateContextType, AuthActionsContextType, ROLE_PERMISSIONS } from '../types/auth';
 import { supabase } from '../lib/supabase';
 import { useRouter } from 'next/navigation';
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const AuthStateContext = createContext<AuthStateContextType | undefined>(undefined);
+const AuthActionsContext = createContext<AuthActionsContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -36,7 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       if (publicUser) {
-        const roleData: any = Array.isArray(publicUser.user_roles)
+        const roleData = Array.isArray(publicUser.user_roles)
           ? publicUser.user_roles[0]
           : publicUser.user_roles;
         const roleName: UserRole = (roleData?.role_name as UserRole) || 'customer';
@@ -53,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.warn('loadUserProfile: no public user found for', email);
       setUser(null);
       return null;
-    } catch (err: any) {
+    } catch (err) {
       console.error('loadUserProfile exception:', err);
       return null;
     }
@@ -113,7 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const signUp = async (email: string, password: string, userData: any) => {
+  const signUp = async (email: string, password: string, userData: Record<string, string>) => {
     try {
       const { error: authError } = await supabase.auth.signUp({ email, password });
       if (authError) throw authError;
@@ -177,27 +178,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const hasRole = (roles: UserRole[]): boolean => {
+  const hasRole = useCallback((roles: UserRole[]): boolean => {
     if (!user) return false;
     return roles.includes(user.role);
-  };
+  }, [user]);
 
-  const hasAccess = (module: string): boolean => {
+  const hasAccess = useCallback((module: string): boolean => {
     if (!user) return false;
     return (ROLE_PERMISSIONS[user.role] || []).includes(module);
-  };
+  }, [user]);
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, signUp, logout, hasRole, hasAccess }}>
-      {children}
-    </AuthContext.Provider>
+    <AuthStateContext.Provider value={{ user, isLoading }}>
+      <AuthActionsContext.Provider value={{ login, signUp, logout, hasRole, hasAccess }}>
+        {children}
+      </AuthActionsContext.Provider>
+    </AuthStateContext.Provider>
   );
 }
 
-export function useAuth() {
-  const context = useContext(AuthContext);
+export function useAuthState(): AuthStateContextType {
+  const context = useContext(AuthStateContext);
   if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
+    throw new Error('useAuthState must be used within an AuthProvider');
   }
   return context;
+}
+
+export function useAuthActions(): AuthActionsContextType {
+  const context = useContext(AuthActionsContext);
+  if (context === undefined) {
+    throw new Error('useAuthActions must be used within an AuthProvider');
+  }
+  return context;
+}
+
+// Backward-compatible combined hook
+export function useAuth(): AuthContextType {
+  return { ...useAuthState(), ...useAuthActions() };
 }

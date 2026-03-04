@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 
 interface RedemptionHistory {
     date: string;
@@ -32,21 +32,24 @@ interface CreateVoucherForm {
     maxUses: string;
 }
 
+const STATUS_COLORS: Record<string, string> = {
+    Active: 'bg-gradient-to-r from-emerald-500 to-green-500 text-white shadow-sm',
+    Expired: 'bg-gradient-to-r from-rose-500 to-red-500 text-white shadow-sm',
+    Disabled: 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm',
+};
+
+const CARD_GRADIENTS: Record<string, string> = {
+    'Total Promotions': 'bg-gradient-to-br from-blue-50 to-indigo-50 border-l-4 border-blue-500',
+    'Active Promotions': 'bg-gradient-to-br from-emerald-50 to-green-50 border-l-4 border-emerald-500',
+    'Expired Promotions': 'bg-gradient-to-br from-rose-50 to-red-50 border-l-4 border-rose-500',
+    'Disabled Promotions': 'bg-gradient-to-r from-amber-50 to-orange-50 border-l-4 border-amber-500',
+};
+
 export default function VouchersPage() {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [viewVoucherModal, setViewVoucherModal] = useState<Voucher | null>(null);
     const [editVoucherModal, setEditVoucherModal] = useState<Voucher | null>(null);
     const [confirmationModal, setConfirmationModal] = useState<{ voucher: Voucher; action: 'activate' | 'disable' } | null>(null);
-    const [editFormData, setEditFormData] = useState<CreateVoucherForm>({
-        promoCode: '',
-        discountType: 'percentage',
-        discountValue: '',
-        minRentalDuration: '3 days',
-        carType: 'Sedan',
-        startsOn: '',
-        endsOn: '',
-        maxUses: ''
-    });
     const [formData, setFormData] = useState<CreateVoucherForm>({
         promoCode: '',
         discountType: 'percentage',
@@ -120,38 +123,15 @@ export default function VouchersPage() {
         }
     ]);
 
-    const totalPromotions = vouchers.length;
-    const activePromotions = vouchers.filter(v => v.status === 'Active').length;
-    const expiredPromotions = vouchers.filter(v => v.status === 'Expired').length;
-    const disabledPromotions = vouchers.filter(v => v.status === 'Disabled').length;
-
-    const getStatusColor = (status: string) => {
-        switch (status) {
-            case 'Active':
-                return 'bg-gradient-to-r from-emerald-500 to-green-500 text-white shadow-sm';
-            case 'Expired':
-                return 'bg-gradient-to-r from-rose-500 to-red-500 text-white shadow-sm';
-            case 'Disabled':
-                return 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm';
-            default:
-                return 'bg-gray-500 text-white';
-        }
-    };
-
-    const getCardGradient = (title: string) => {
-        switch (title) {
-            case 'Total Promotions':
-                return 'bg-gradient-to-br from-blue-50 to-indigo-50 border-l-4 border-blue-500';
-            case 'Active Promotions':
-                return 'bg-gradient-to-br from-emerald-50 to-green-50 border-l-4 border-emerald-500';
-            case 'Expired Promotions':
-                return 'bg-gradient-to-br from-rose-50 to-red-50 border-l-4 border-rose-500';
-            case 'Disabled Promotions':
-                return 'bg-gradient-to-r from-amber-50 to-orange-50 border-l-4 border-amber-500';
-            default:
-                return 'bg-white border-l-4 border-gray-300';
-        }
-    };
+    const { totalPromotions, activePromotions, expiredPromotions, disabledPromotions } = useMemo(() =>
+        vouchers.reduce((acc, v) => {
+            acc.totalPromotions++;
+            if (v.status === 'Active') acc.activePromotions++;
+            else if (v.status === 'Expired') acc.expiredPromotions++;
+            else if (v.status === 'Disabled') acc.disabledPromotions++;
+            return acc;
+        }, { totalPromotions: 0, activePromotions: 0, expiredPromotions: 0, disabledPromotions: 0 })
+    , [vouchers]);
 
 
 
@@ -167,7 +147,7 @@ export default function VouchersPage() {
                 ].map((card, index) => (
                     <div 
                         key={card.title}
-                        className={`${getCardGradient(card.title)} rounded-xl shadow-lg p-6 hover:shadow-xl hover:scale-105 transition-all duration-300 cursor-pointer`}
+                        className={`${CARD_GRADIENTS[card.title] ?? 'bg-white border-l-4 border-gray-300'} rounded-xl shadow-lg p-6 hover:shadow-xl hover:scale-105 transition-all duration-300 cursor-pointer`}
                         style={{ animationDelay: `${index * 100}ms` }}
                     >
                         <div className="mb-3">
@@ -256,7 +236,7 @@ export default function VouchersPage() {
                                         </div>
                                     </td>
                                     <td className="px-6 py-5">
-                                        <span className={`inline-flex items-center px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wide ${getStatusColor(voucher.status)}`}>
+                                        <span className={`inline-flex items-center px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wide ${STATUS_COLORS[voucher.status] ?? 'bg-gray-500 text-white'}`}>
                                             {voucher.status}
                                         </span>
                                     </td>
@@ -630,7 +610,7 @@ export default function VouchersPage() {
                                 {/* Status */}
                                 <div className="flex justify-between items-center pb-4 border-b border-gray-200">
                                     <span className="text-base font-semibold text-gray-700">Status</span>
-                                    <span className={`inline-flex items-center px-6 py-2 rounded-full text-sm font-bold uppercase tracking-wide ${getStatusColor(viewVoucherModal.status)}`}>
+                                    <span className={`inline-flex items-center px-6 py-2 rounded-full text-sm font-bold uppercase tracking-wide ${STATUS_COLORS[viewVoucherModal.status] ?? 'bg-gray-500 text-white'}`}>
                                         {viewVoucherModal.status}
                                     </span>
                                 </div>
