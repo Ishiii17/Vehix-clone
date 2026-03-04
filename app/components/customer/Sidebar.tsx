@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
+import { useAuth } from '../../contexts/AuthContext';
 import {
     FaThLarge,
     FaCalendarCheck,
@@ -24,6 +25,7 @@ const menuItems = [
 export default function CustomerSidebar() {
     const pathname = usePathname();
     const [isExpanded, setIsExpanded] = useState(false);
+    const { logout } = useAuth();
 
     return (
         <aside
@@ -74,7 +76,8 @@ export default function CustomerSidebar() {
             {/* Logout Footer */}
             <div className="p-4 border-t border-white/10 shrink-0">
                 <button
-                    className={`flex items-center ${isExpanded ? 'space-x-3 px-4' : 'justify-center px-0'} py-3 w-full text-white/80 hover:text-white hover:bg-white/10 rounded-lg transition-all`}
+                    onClick={logout}
+                    className={`flex items-center ${isExpanded ? 'space-x-3 px-4' : 'justify-center px-0'} py-3 w-full text-white/80 hover:text-white hover:bg-white/10 rounded-lg transition-all cursor-pointer`}
                     title={!isExpanded ? 'Logout' : undefined}
                 >
                     <FaSignOutAlt className="w-4 h-4 shrink-0" />

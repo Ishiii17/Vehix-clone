@@ -35,9 +35,11 @@ export default function LoginPage() {
         router.push('/customer');
       } else if (user?.role === 'admin' || user?.role === 'staff') {
         router.push('/dashboard');
+      } else if (user === null) {
+        // Profile not found in public.users table — show a clear error instead of redirecting blindly
+        setErrorMsg('Account setup incomplete. Please contact support or try signing up again.');
+        setLoading(false);
       } else {
-        // Fallback: profile not found in public table yet (e.g. email not confirmed)
-        // Still attempt a safe redirect
         router.push('/dashboard');
       }
     } catch (error: any) {
@@ -45,7 +47,6 @@ export default function LoginPage() {
       setErrorMsg(msg);
       setLoading(false);
     }
-    // Note: don't call setLoading(false) on success — the page is navigating away anyway
   };
 
   return (

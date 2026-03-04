@@ -60,6 +60,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
+    // Safety net: if onAuthStateChange never fires within 5 seconds,
+    // stop showing the loading screen to avoid a permanent stuck state.
+    const safetyTimer = setTimeout(() => {
+      if (!initialized.current) {
+        console.warn('AuthContext: onAuthStateChange did not fire within 5s — clearing loading state.');
+        initialized.current = true;
+        setIsLoading(false);
+      }
+    }, 5000);
+
     // onAuthStateChange fires once immediately with the current session,
     // which covers both the initial load AND subsequent logins/logouts.
     const { data: authListener } = supabase.auth.onAuthStateChange(
@@ -79,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
 
     return () => {
+      clearTimeout(safetyTimer);
       authListener.subscription.unsubscribe();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
