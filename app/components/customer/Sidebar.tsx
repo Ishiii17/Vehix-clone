@@ -16,9 +16,9 @@ import {
 
 const menuItems = [
     { name: 'Dashboard', icon: FaThLarge, href: '/customer' },
-    { name: 'My Bookings', icon: FaCalendarCheck, href: '/customer/booking' },
+    { name: 'My Bookings', icon: FaCalendarCheck, href: '/customer/bookings' },
     { name: 'Calendar', icon: FaCalendarAlt, href: '/customer/calendar' },
-    { name: 'Browse Cars', icon: FaCar, href: '/customer/cars' },
+    { name: 'Browse Cars', icon: FaCar, href: '/customer/browse-cars' },
     { name: 'Feedback', icon: FaCommentDots, href: '/customer/feedback' },
 ];
 

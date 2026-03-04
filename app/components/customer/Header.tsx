@@ -53,8 +53,8 @@ export default function CustomerHeader() {
         if (!segment) return 'Overview';
 
         // Handle multi-word segments or specific overrides
-        if (segment === 'booking') return 'My Bookings';
-        if (segment === 'cars') return 'Browse Cars';
+        if (segment === 'bookings') return 'My Bookings';
+        if (segment === 'browse-cars') return 'Browse Cars';
 
         return segment.charAt(0).toUpperCase() + segment.slice(1);
     };
@@ -79,7 +79,7 @@ export default function CustomerHeader() {
 
                 {/* Notifications */}
                 <div className="relative" ref={dropdownRef}>
-                    <button 
+                    <button
                         onClick={() => setShowNotifications(!showNotifications)}
                         className="relative p-2 text-gray-500 hover:text-primary transition-colors rounded-full hover:bg-gray-100"
                     >
@@ -110,7 +110,7 @@ export default function CustomerHeader() {
                                     notifications.map((notification) => {
                                         const Icon = notification.icon;
                                         const iconStyle = NOTIFICATION_ICONS[notification.type as keyof typeof NOTIFICATION_ICONS];
-                                        
+
                                         return (
                                             <div
                                                 key={notification.id}
@@ -145,7 +145,7 @@ export default function CustomerHeader() {
                             {/* Footer */}
                             {notifications.length > 0 && (
                                 <div className="px-4 py-3 border-t border-gray-200 bg-gray-50">
-                                    <button 
+                                    <button
                                         onClick={() => {
                                             setShowNotificationsModal(true);
                                             setShowNotifications(false);
@@ -179,7 +179,7 @@ export default function CustomerHeader() {
                         {/* Modal Header */}
                         <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
                             <h2 className="text-2xl font-bold text-gray-900">Notifications</h2>
-                            <button 
+                            <button
                                 onClick={() => setShowNotificationsModal(false)}
                                 className="text-gray-400 hover:text-gray-600 transition-colors"
                             >
@@ -192,28 +192,26 @@ export default function CustomerHeader() {
                         {/* Tabs and Actions */}
                         <div className="px-6 py-3 border-b border-gray-200 flex items-center justify-between">
                             <div className="flex gap-2">
-                                <button 
+                                <button
                                     onClick={() => setNotificationFilter('all')}
-                                    className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
-                                        notificationFilter === 'all' 
-                                            ? 'bg-primary text-white' 
+                                    className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${notificationFilter === 'all'
+                                            ? 'bg-primary text-white'
                                             : 'text-gray-600 hover:bg-gray-100'
-                                    }`}
+                                        }`}
                                 >
                                     All
                                 </button>
-                                <button 
+                                <button
                                     onClick={() => setNotificationFilter('unread')}
-                                    className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
-                                        notificationFilter === 'unread' 
-                                            ? 'bg-primary text-white' 
+                                    className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${notificationFilter === 'unread'
+                                            ? 'bg-primary text-white'
                                             : 'text-gray-600 hover:bg-gray-100'
-                                    }`}
+                                        }`}
                                 >
                                     Unread ({unreadCount})
                                 </button>
                             </div>
-                            <button 
+                            <button
                                 onClick={handleMarkAllAsRead}
                                 className="text-sm font-semibold text-primary hover:text-primary/80 transition-colors"
                             >
@@ -228,13 +226,12 @@ export default function CustomerHeader() {
                                 .map((notification) => {
                                     const Icon = notification.icon;
                                     const iconStyle = NOTIFICATION_ICONS[notification.type as keyof typeof NOTIFICATION_ICONS];
-                                    
+
                                     return (
                                         <div
                                             key={notification.id}
-                                            className={`px-6 py-4 hover:bg-gray-50 cursor-pointer transition-colors border-b border-gray-100 ${
-                                                !notification.read ? 'bg-blue-50/30' : ''
-                                            }`}
+                                            className={`px-6 py-4 hover:bg-gray-50 cursor-pointer transition-colors border-b border-gray-100 ${!notification.read ? 'bg-blue-50/30' : ''
+                                                }`}
                                         >
                                             <div className="flex items-start gap-4">
                                                 <div className={`shrink-0 w-12 h-12 ${iconStyle.bg} ${iconStyle.text} rounded-full flex items-center justify-center`}>
