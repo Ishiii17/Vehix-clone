@@ -1,147 +1,31 @@
 'use client';
 
 
-import { useState, useReducer, useMemo } from 'react';
+import { useState, useReducer, useMemo, useEffect } from 'react';
 import { FaCar, FaSearch, FaFilter, FaEdit, FaWrench, FaPlus, FaTimes, FaCamera, FaCheckCircle, FaEye, FaBell, FaBan, FaMapMarkerAlt, FaCog, FaCalendarAlt } from 'react-icons/fa';
+import { supabase } from '../../lib/supabase';
 
 
-// Placeholder data — replace with API calls
-const FLEET_STATS = {
-    totalVehicles: 10,
-    available: 7,
-    unavailable: 1,
-    maintenance: 1,
-};
+// Vehicle shape (used for type inference)
+const VEHICLES: {
+    id: string;
+    brand: string;
+    model: string;
+    year: number;
+    licensePlate: string;
+    mileage: string;
+    status: string;
+    transmission: string;
+    fuelType: string;
+    capacity: string;
+    dailyRate: number;
+    totalBookings: number;
+    upcomingBookings: number;
+    completedBookings: number;
+    cancellations: number;
+    totalSales: number;
+}[] = [];
 
-
-const VEHICLES = [
-    {
-        id: 'V001',
-        brand: 'Toyota',
-        model: 'Avanza',
-        year: 2025,
-        licensePlate: 'ABC 1234',
-        mileage: '5,000 km',
-        status: 'Available',
-        transmission: 'Manual',
-        fuelType: 'Gasoline',
-        capacity: '7 seater',
-        dailyRate: 2500,
-        totalBookings: 21,
-        upcomingBookings: 1,
-        completedBookings: 20,
-        cancellations: 0,
-        totalSales: 50000,
-    },
-    {
-        id: 'V002',
-        brand: 'Mitsubishi',
-        model: 'Mirage',
-        year: 2022,
-        licensePlate: 'ABC 1234',
-        mileage: '5,000 km',
-        status: 'Unavailable',
-        transmission: 'Automatic',
-        fuelType: 'Gasoline',
-        capacity: '5 seater',
-        dailyRate: 1500,
-        totalBookings: 15,
-        upcomingBookings: 0,
-        completedBookings: 15,
-        cancellations: 0,
-        totalSales: 22500,
-    },
-    {
-        id: 'V003',
-        brand: 'Mitsubishi',
-        model: 'Mirage',
-        year: 2022,
-        licensePlate: 'ABC 1234',
-        mileage: '5,000 km',
-        status: 'Maintenance',
-        transmission: 'Automatic',
-        fuelType: 'Gasoline',
-        capacity: '5 seater',
-        dailyRate: 1500,
-        totalBookings: 10,
-        upcomingBookings: 0,
-        completedBookings: 10,
-        cancellations: 0,
-        totalSales: 15000,
-    },
-    {
-        id: 'V004',
-        brand: 'Toyota',
-        model: 'Wigo',
-        year: 2025,
-        licensePlate: 'ABC 1234',
-        mileage: '5,000 km',
-        status: 'Available',
-        transmission: 'Automatic',
-        fuelType: 'Gasoline',
-        capacity: '5 seater',
-        dailyRate: 1200,
-        totalBookings: 5,
-        upcomingBookings: 1,
-        completedBookings: 4,
-        cancellations: 0,
-        totalSales: 4800,
-    },
-    {
-        id: 'V005',
-        brand: 'Toyota',
-        model: 'Wigo',
-        year: 2022,
-        licensePlate: 'ABC 1234',
-        mileage: '5,000 km',
-        status: 'Available',
-        transmission: 'Automatic',
-        fuelType: 'Gasoline',
-        capacity: '5 seater',
-        dailyRate: 1200,
-        totalBookings: 8,
-        upcomingBookings: 2,
-        completedBookings: 6,
-        cancellations: 0,
-        totalSales: 7200,
-    },
-    {
-        id: 'V006',
-        brand: 'Toyota',
-        model: 'Wigo',
-        year: 2025,
-        licensePlate: 'ABC 1234',
-        mileage: '5,000 km',
-        status: 'Available',
-        transmission: 'Automatic',
-        fuelType: 'Gasoline',
-        capacity: '5 seater',
-        dailyRate: 1200,
-        totalBookings: 3,
-        upcomingBookings: 0,
-        completedBookings: 3,
-        cancellations: 0,
-        totalSales: 3600,
-    },
-    {
-        id: 'V007',
-        brand: 'Toyota',
-        model: 'Wigo',
-        year: 2018,
-        licensePlate: 'ABC 1234',
-        mileage: '5,000 km',
-        status: 'Available',
-        transmission: 'Manual',
-        fuelType: 'Gasoline',
-        capacity: '5 seater',
-        dailyRate: 1000,
-        totalBookings: 25,
-        upcomingBookings: 0,
-        completedBookings: 25,
-        cancellations: 0,
-        totalSales: 25000,
-    },
-];
 
 
 const INSPECTIONS = [
@@ -357,6 +241,52 @@ export default function FleetPage() {
         showAddInspection, successMessage,
     } = modals;
 
+    const [vehicles, setVehicles] = useState<typeof VEHICLES>([]);
+    const [fleetStats, setFleetStats] = useState({ totalVehicles: 0, available: 0, unavailable: 0, maintenance: 0 });
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        async function fetchFleet() {
+            setIsLoading(true);
+            const { data, error } = await supabase
+                .from('car')
+                .select('car_id, brand, model, year, plate_number, capacity, transmission, fuel_type, rate_per_day, status, current_mileage');
+            if (error) {
+                console.error('fetchFleet error:', error.message);
+            } else if (data) {
+                const mapped = data.map((c: any, i: number) => ({
+                    id: `V${String(i + 1).padStart(3, '0')}`,
+                    brand: c.brand ?? '',
+                    model: c.model ?? '',
+                    year: c.year ?? 0,
+                    licensePlate: c.plate_number ?? '',
+                    mileage: c.current_mileage != null ? `${Number(c.current_mileage).toLocaleString()} km` : '0 km',
+                    status: c.status
+                        ? c.status.charAt(0).toUpperCase() + c.status.slice(1)
+                        : 'Available',
+                    transmission: c.transmission ?? '',
+                    fuelType: c.fuel_type ?? '',
+                    capacity: c.capacity != null ? `${c.capacity} seater` : '',
+                    dailyRate: Number(c.rate_per_day ?? 0),
+                    totalBookings: 0,
+                    upcomingBookings: 0,
+                    completedBookings: 0,
+                    cancellations: 0,
+                    totalSales: 0,
+                }));
+                setVehicles(mapped);
+                setFleetStats({
+                    totalVehicles: mapped.length,
+                    available: mapped.filter((v: any) => v.status === 'Available').length,
+                    unavailable: mapped.filter((v: any) => v.status === 'Unavailable').length,
+                    maintenance: mapped.filter((v: any) => v.status === 'Maintenance').length,
+                });
+            }
+            setIsLoading(false);
+        }
+        fetchFleet();
+    }, []);
+
 
     const tabs = [
         { key: 'vehicle' as const, label: 'Vehicle Management' },
@@ -403,7 +333,7 @@ export default function FleetPage() {
                                 <span className="text-sm font-semibold text-gray-700">Total Vehicle</span>
                                 <FaCar className="w-5 h-5 text-blue-500" />
                             </div>
-                            <p className="text-3xl font-bold text-gray-900">{FLEET_STATS.totalVehicles}</p>
+                            <p className="text-3xl font-bold text-gray-900">{fleetStats.totalVehicles}</p>
                         </div>
                     </div>
 
@@ -416,7 +346,7 @@ export default function FleetPage() {
                                 <span className="text-sm font-semibold text-gray-700">Available</span>
                                 <FaCheckCircle className="w-5 h-5 text-green-500" />
                             </div>
-                            <p className="text-3xl font-bold text-gray-900">{FLEET_STATS.available}</p>
+                            <p className="text-3xl font-bold text-gray-900">{fleetStats.available}</p>
                         </div>
                     </div>
 
@@ -429,7 +359,7 @@ export default function FleetPage() {
                                 <span className="text-sm font-semibold text-gray-700">Unavailable</span>
                                 <FaBan className="w-5 h-5 text-red-500" />
                             </div>
-                            <p className="text-3xl font-bold text-gray-900">{FLEET_STATS.unavailable}</p>
+                            <p className="text-3xl font-bold text-gray-900">{fleetStats.unavailable}</p>
                         </div>
                     </div>
 
@@ -442,7 +372,7 @@ export default function FleetPage() {
                                 <span className="text-sm font-semibold text-gray-700">Maintenance</span>
                                 <FaWrench className="w-5 h-5 text-gray-400" />
                             </div>
-                            <p className="text-3xl font-bold text-gray-900">{FLEET_STATS.maintenance}</p>
+                            <p className="text-3xl font-bold text-gray-900">{fleetStats.maintenance}</p>
                         </div>
                     </div>
                 </div>
@@ -458,6 +388,7 @@ export default function FleetPage() {
                     onEditVehicle={(v) => dispatch({ type: 'EDIT_VEHICLE', payload: v })}
                     onAddVehicle={() => dispatch({ type: 'ADD_VEHICLE' })}
                     onMaintenanceVehicle={(v) => dispatch({ type: 'SET_MAINTENANCE_VEHICLE', payload: v })}
+                    vehicles={vehicles}
                 />
             ) : activeTab === 'inspections' ? (
                 <VehicleInspectionsTab
@@ -575,6 +506,7 @@ function VehicleManagementTab({
     onEditVehicle,
     onAddVehicle,
     onMaintenanceVehicle,
+    vehicles,
 }: {
     searchQuery: string;
     setSearchQuery: (q: string) => void;
@@ -582,9 +514,10 @@ function VehicleManagementTab({
     onEditVehicle: (v: VehicleData) => void;
     onAddVehicle: () => void;
     onMaintenanceVehicle: (v: VehicleData) => void;
+    vehicles: VehicleData[];
 }) {
     const filteredVehicles = useMemo(() =>
-        VEHICLES.filter(v => {
+        vehicles.filter(v => {
             const q = searchQuery.toLowerCase();
             return (
                 v.id.toLowerCase().includes(q) ||
@@ -593,7 +526,7 @@ function VehicleManagementTab({
                 v.licensePlate.toLowerCase().includes(q)
             );
         }),
-        [searchQuery]
+        [searchQuery, vehicles]
     );
 
 

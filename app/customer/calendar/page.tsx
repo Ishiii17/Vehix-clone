@@ -1,7 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { FaChevronLeft, FaChevronRight, FaCalendarDay, FaClock, FaCar, FaTimes, FaMapMarkerAlt } from 'react-icons/fa';
+import { supabase } from '../../lib/supabase';
+import { useAuthState } from '../../contexts/AuthContext';
 
 type EventType = 'pickup' | 'return' | 'upcoming' | 'active';
 
@@ -20,78 +22,6 @@ interface CalendarEvent {
     status?: string;
 }
 
-const SAMPLE_EVENTS: CalendarEvent[] = [
-    {
-        id: '1',
-        title: 'Toyota Vios Pickup',
-        date: new Date(new Date().getFullYear(), new Date().getMonth(), 8),
-        type: 'pickup',
-        car: 'Toyota Vios 2023',
-        time: '09:00 AM',
-        startHour: 9,
-        duration: 1,
-        bookingId: 'BK-2024-101',
-        vehicleImage: 'https://images.unsplash.com/photo-1590362891991-f776e747a588?q=80&w=2069&auto=format&fit=crop',
-        location: 'NAIA Terminal 3',
-        status: 'confirmed'
-    },
-    {
-        id: '2',
-        title: 'Honda City Return',
-        date: new Date(new Date().getFullYear(), new Date().getMonth(), 12),
-        type: 'return',
-        car: 'Honda City 2024',
-        time: '02:00 PM',
-        startHour: 14,
-        duration: 1.5,
-        bookingId: 'BK-2024-089',
-        vehicleImage: 'https://images.unsplash.com/photo-1617788138017-80ad40651399?q=80&w=2070&auto=format&fit=crop',
-        location: 'Makati Office',
-        status: 'inspection pending'
-    },
-    {
-        id: '3',
-        title: 'Mitsubishi Xpander Pickup',
-        date: new Date(new Date().getFullYear(), new Date().getMonth(), 18),
-        type: 'upcoming',
-        car: 'Mitsubishi Xpander',
-        time: '10:30 AM',
-        startHour: 10.5,
-        duration: 1,
-        bookingId: 'BK-2024-115',
-        vehicleImage: 'https://images.unsplash.com/photo-1632245889029-e413142799c2?q=80&w=2070&auto=format&fit=crop',
-        location: 'BGC Pickup Point',
-        status: 'confirmed'
-    },
-    {
-        id: '4',
-        title: 'Toyota Wigo - Active Rental',
-        date: new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()),
-        type: 'active',
-        car: 'Toyota Wigo',
-        time: 'All Day',
-        startHour: 0,
-        duration: 24,
-        bookingId: 'BK-2024-098',
-        vehicleImage: 'https://images.unsplash.com/photo-1621007947382-bb3c399a76be?q=80&w=2070&auto=format&fit=crop',
-        location: 'Currently in use',
-        status: 'active'
-    },
-    {
-        id: '5',
-        title: 'Honda Civic Return',
-        date: new Date(new Date().getFullYear(), new Date().getMonth(), 25),
-        type: 'return',
-        car: 'Honda Civic',
-        time: '03:00 PM',
-        startHour: 15,
-        duration: 2,
-        bookingId: 'BK-2024-120',
-        vehicleImage: 'https://images.unsplash.com/photo-1609521263047-f8f205293f24?q=80&w=2070&auto=format&fit=crop',
-        location: 'QC Branch',
-        status: 'scheduled'
-    }
-];
 
 const EVENT_STYLES: Record<EventType, { bg: string, text: string, border: string, dot: string }> = {
     pickup: { bg: 'bg-green-50', text: 'text-green-700', border: 'border-green-200', dot: 'bg-green-500' },
@@ -113,10 +43,80 @@ function isSelectedDateInCurrentMonth(selectedDate: Date, currentDate: Date): bo
 }
 
 export default function CustomerCalendarPage() {
+    const { user } = useAuthState();
     const [currentDate, setCurrentDate] = useState(new Date());
     const [selectedDate, setSelectedDate] = useState<Date>(new Date());
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const [events] = useState<CalendarEvent[]>(SAMPLE_EVENTS);
+    const [events, setEvents] = useState<CalendarEvent[]>([]);
+
+    useEffect(() => {
+        if (!user?.id) return;
+        async function fetchEvents() {
+            const { data, error } = await supabase
+                .from('reservations')
+                .select(`
+                    reservation_id,
+                    reference_code,
+                    start_date,
+                    end_date,
+                    start_time,
+                    end_time,
+                    pickup_location,
+                    status,
+                    car ( brand, model )
+                `)
+                .eq('user_id', user!.id);
+            if (error) {
+                console.error('fetchCustomerCalendar error:', error.message);
+                return;
+            }
+            if (!data) return;
+
+            const parseHour = (timeStr: string | null): number => {
+                if (!timeStr) return 9;
+                const [h, m] = timeStr.split(':').map(Number);
+                return h + (m || 0) / 60;
+            };
+
+            const mapped: CalendarEvent[] = [];
+            data.forEach((r: any) => {
+                const carName = r.car ? `${r.car.brand} ${r.car.model}` : 'Vehicle';
+                const bookingId = r.reference_code ?? r.reservation_id;
+                if (r.start_date) {
+                    mapped.push({
+                        id: `pickup-${r.reservation_id}`,
+                        title: `${carName} Pickup`,
+                        date: new Date(r.start_date),
+                        type: 'pickup',
+                        car: carName,
+                        time: r.start_time ?? '09:00 AM',
+                        startHour: parseHour(r.start_time),
+                        duration: 1,
+                        bookingId,
+                        location: r.pickup_location ?? '',
+                        status: r.status ?? '',
+                    });
+                }
+                if (r.end_date) {
+                    mapped.push({
+                        id: `return-${r.reservation_id}`,
+                        title: `${carName} Return`,
+                        date: new Date(r.end_date),
+                        type: 'return',
+                        car: carName,
+                        time: r.end_time ?? '05:00 PM',
+                        startHour: parseHour(r.end_time),
+                        duration: 1,
+                        bookingId,
+                        location: r.pickup_location ?? '',
+                        status: r.status ?? '',
+                    });
+                }
+            });
+            setEvents(mapped);
+        }
+        fetchEvents();
+    }, [user?.id]);
 
     const getDaysInMonth = (date: Date) => {
         return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();

@@ -1,28 +1,9 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { FaUser, FaEnvelope, FaPhone, FaMapMarkerAlt, FaCalendar, FaEdit, FaCar, FaTicketAlt, FaClipboardCheck, FaTimes, FaCheck, FaUpload, FaIdCard, FaFileAlt, FaChevronLeft, FaChevronRight, FaEye, FaEyeSlash, FaSearch, FaFilter, FaSpinner } from 'react-icons/fa';
-
-// ─── Sample Data ─────────────────────────────────────────────
-
-const CUSTOMER_INFO = {
-    name: 'John Doe',
-    email: 'john.doe@example.com',
-    phone: '+63 912 345 6789',
-    address: 'Makati City, Metro Manila, Philippines',
-    memberSince: 'January 2023',
-    avatar: null,
-};
-
-const BOOKING_HISTORY = [
-    { id: 'BK-2024-001', vehicle: 'Toyota Vios 2023', plateNumber: 'ABC-1234', startDate: '2024-02-01', endDate: '2024-02-05', amount: 12500, status: 'completed', pickupLocation: 'NAIA Terminal 3', returnLocation: 'Makati Office' },
-    { id: 'BK-2024-002', vehicle: 'Honda City 2024', plateNumber: 'XYZ-5678', startDate: '2024-02-10', endDate: '2024-02-15', amount: 18900, status: 'active', pickupLocation: 'Makati Office', returnLocation: 'Makati Office' },
-    { id: 'BK-2023-045', vehicle: 'Toyota Fortuner', plateNumber: 'DEF-9012', startDate: '2023-12-20', endDate: '2023-12-27', amount: 35000, status: 'completed', pickupLocation: 'BGC Branch', returnLocation: 'BGC Branch' },
-    { id: 'BK-2023-032', vehicle: 'Mitsubishi Xpander', plateNumber: 'GHI-3456', startDate: '2023-11-05', endDate: '2023-11-08', amount: 9600, status: 'completed', pickupLocation: 'Makati Office', returnLocation: 'NAIA Terminal 3' },
-    { id: 'BK-2023-018', vehicle: 'Suzuki Swift', plateNumber: 'JKL-7890', startDate: '2023-09-15', endDate: '2023-09-20', amount: 8800, status: 'completed', pickupLocation: 'Makati Office', returnLocation: 'Makati Office' },
-    { id: 'BK-2023-012', vehicle: 'Mazda 3', plateNumber: 'MNO-2345', startDate: '2023-08-10', endDate: '2023-08-14', amount: 11200, status: 'completed', pickupLocation: 'BGC Branch', returnLocation: 'BGC Branch' },
-    { id: 'BK-2023-008', vehicle: 'Nissan Almera', plateNumber: 'PQR-6789', startDate: '2023-07-05', endDate: '2023-07-08', amount: 7200, status: 'completed', pickupLocation: 'NAIA Terminal 3', returnLocation: 'NAIA Terminal 3' },
-];
+import { supabase } from '../../lib/supabase';
+import { useAuthState } from '../../contexts/AuthContext';
 
 const AVAILABLE_VOUCHERS = [
     { code: 'NEWUSER50', discount: '₱500', description: 'New user discount', validUntil: '2024-12-31', used: false },
@@ -36,10 +17,6 @@ const INSPECTION_HISTORY = [
     { date: '2023-11-08', vehicle: 'Mitsubishi Xpander', bookingId: 'BK-2023-032', status: 'passed', notes: 'Vehicle returned in good condition' },
 ];
 
-const DOCUMENTS = [
-    { type: 'drivers_license', name: "Driver's License", status: 'verified', uploadedDate: '2023-12-15', expiryDate: '2028-12-15', fileUrl: null },
-    { type: 'government_id', name: 'Government ID', status: 'pending', uploadedDate: '2024-02-01', expiryDate: null, fileUrl: null },
-];
 
 // ─── Status Styles ───────────────────────────────────────────
 
@@ -89,11 +66,35 @@ const calculatePasswordStrength = (password: string): { strength: number; label:
 
 // ─── Component ───────────────────────────────────────────────
 
+// ─── Booking History Type ─────────────────────────────────────
+type BookingHistoryItem = {
+    id: string;
+    vehicle: string;
+    plateNumber: string;
+    startDate: string;
+    endDate: string;
+    amount: number;
+    status: string;
+    pickupLocation: string;
+    returnLocation: string;
+};
+
+// ─── Document Type ────────────────────────────────────────────
+type DocumentItem = {
+    type: string;
+    name: string;
+    status: string;
+    uploadedDate: string;
+    expiryDate: string | null;
+    fileUrl: string | null;
+};
+
 export default function CustomerProfilePage() {
+    const { user } = useAuthState();
     const [toast, setToast] = useState<{ show: boolean; message: string; type: 'success' | 'error' }>({ show: false, message: '', type: 'success' });
     const [editModalOpen, setEditModalOpen] = useState(false);
-    const [bookingDetailsModal, setBookingDetailsModal] = useState<typeof BOOKING_HISTORY[0] | null>(null);
-    const [documentViewModal, setDocumentViewModal] = useState<typeof DOCUMENTS[0] | null>(null);
+    const [bookingDetailsModal, setBookingDetailsModal] = useState<BookingHistoryItem | null>(null);
+    const [documentViewModal, setDocumentViewModal] = useState<DocumentItem | null>(null);
     const [documentUploading, setDocumentUploading] = useState<string | null>(null);
     const [currentPage, setCurrentPage] = useState(1);
     const [showPassword, setShowPassword] = useState(false);
@@ -101,16 +102,92 @@ export default function CustomerProfilePage() {
     const [searchQuery, setSearchQuery] = useState('');
     const [loading, setLoading] = useState(false);
     const [avatarLoading, setAvatarLoading] = useState(false);
-    
-    // Form state
+
+    // Profile data from Supabase
+    const [profileData, setProfileData] = useState({ name: '', email: '', phone: '', address: '', memberSince: '', avatar: null as null });
+    const [bookingHistory, setBookingHistory] = useState<BookingHistoryItem[]>([]);
+    const [documents, setDocuments] = useState<DocumentItem[]>([]);
+
+    // Form state — declared before useEffect so setFormData is accessible inside it
     const [formData, setFormData] = useState({
-        name: CUSTOMER_INFO.name,
-        email: CUSTOMER_INFO.email,
-        phone: CUSTOMER_INFO.phone,
-        address: CUSTOMER_INFO.address,
+        name: '',
+        email: '',
+        phone: '',
+        address: '',
         password: '',
     });
     const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+
+    useEffect(() => {
+        if (!user?.id) return;
+        type UserRow = { phone_number: string | null; created_at: string | null };
+        type CarJoin = { brand: string; model: string; plate_number: string };
+        type ResRow = { reservation_id: string; reference_code: string | null; rental_price: number | null; status: string | null; start_date: string | null; end_date: string | null; pickup_location: string | null; car: CarJoin | CarJoin[] | null };
+        type DocRow = { document_id: string; document_type: string | null; status: string | null; uploaded_at: string | null };
+
+        async function fetchProfile() {
+            const { data: userRow } = await supabase
+                .from('users')
+                .select('phone_number, created_at')
+                .eq('user_id', user!.id)
+                .single();
+
+            const row = userRow as UserRow | null;
+            const pd = {
+                name: user!.name || user!.email || '',
+                email: user!.email || '',
+                phone: row?.phone_number ?? '',
+                address: '',
+                memberSince: row?.created_at
+                    ? new Date(row.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long' })
+                    : '',
+                avatar: null,
+            };
+            setProfileData(pd);
+            setFormData(prev => ({ ...prev, name: pd.name, email: pd.email, phone: pd.phone, address: pd.address }));
+
+            const { data: reservations } = await supabase
+                .from('reservations')
+                .select('reservation_id, reference_code, rental_price, status, start_date, end_date, pickup_location, car(brand, model, plate_number)')
+                .eq('user_id', user!.id)
+                .order('created_at', { ascending: false });
+
+            setBookingHistory((reservations ?? []).map((r) => {
+                const res = r as ResRow;
+                const car = Array.isArray(res.car) ? res.car[0] ?? null : res.car;
+                return {
+                    id: res.reference_code ?? res.reservation_id,
+                    vehicle: car ? `${car.brand} ${car.model}` : 'Vehicle',
+                    plateNumber: car?.plate_number ?? '',
+                    startDate: res.start_date ?? '',
+                    endDate: res.end_date ?? '',
+                    amount: Number(res.rental_price ?? 0),
+                    status: res.status ?? 'pending',
+                    pickupLocation: res.pickup_location ?? '',
+                    returnLocation: '',
+                };
+            }));
+
+            const { data: docs } = await supabase
+                .from('documents')
+                .select('document_id, document_type, status, uploaded_at')
+                .eq('user_id', user!.id);
+
+            setDocuments((docs ?? []).map((d) => {
+                const doc = d as DocRow;
+                const docType = doc.document_type ?? '';
+                return {
+                    type: docType,
+                    name: docType.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase()),
+                    status: doc.status ?? 'pending',
+                    uploadedDate: doc.uploaded_at ? doc.uploaded_at.slice(0, 10) : '',
+                    expiryDate: null,
+                    fileUrl: null,
+                };
+            }));
+        }
+        fetchProfile();
+    }, [user]);
 
     const itemsPerPage = 5;
 
@@ -118,14 +195,14 @@ export default function CustomerProfilePage() {
 
     // Filtered and paginated bookings
     const filteredBookings = useMemo(() => {
-        return BOOKING_HISTORY.filter(booking => {
+        return bookingHistory.filter(booking => {
             const matchesStatus = statusFilter === 'all' || booking.status === statusFilter;
-            const matchesSearch = searchQuery === '' || 
+            const matchesSearch = searchQuery === '' ||
                 booking.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
                 booking.vehicle.toLowerCase().includes(searchQuery.toLowerCase());
             return matchesStatus && matchesSearch;
         });
-    }, [statusFilter, searchQuery]);
+    }, [statusFilter, searchQuery, bookingHistory]);
 
     const totalPages = Math.ceil(filteredBookings.length / itemsPerPage);
     const startIndex = (currentPage - 1) * itemsPerPage;
@@ -198,11 +275,11 @@ export default function CustomerProfilePage() {
         }
     };
 
-    const handleViewDocument = (doc: typeof DOCUMENTS[0]) => {
+    const handleViewDocument = (doc: DocumentItem) => {
         setDocumentViewModal(doc);
     };
 
-    const handleRemoveDocument = (docType: string) => {
+    const handleRemoveDocument = () => {
         if (confirm('Are you sure you want to remove this document?')) {
             // Simulate document removal
             showToastMessage('Document removed successfully!', 'success');
@@ -260,7 +337,7 @@ export default function CustomerProfilePage() {
                                     </label>
                                 )}
                             </div>
-                            <p className="text-xs text-gray-400 text-center mt-2">Member since {CUSTOMER_INFO.memberSince}</p>
+                            <p className="text-xs text-gray-400 text-center mt-2">Member since {profileData.memberSince}</p>
                         </div>
 
                         {/* Info Grid */}
@@ -269,7 +346,7 @@ export default function CustomerProfilePage() {
                                 <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Full Name</label>
                                 <div className="flex items-center gap-3 text-gray-900">
                                     <FaUser className="w-4 h-4 text-gray-400" />
-                                    <span className="font-semibold">{CUSTOMER_INFO.name}</span>
+                                    <span className="font-semibold">{profileData.name}</span>
                                 </div>
                             </div>
 
@@ -277,7 +354,7 @@ export default function CustomerProfilePage() {
                                 <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Email Address</label>
                                 <div className="flex items-center gap-3 text-gray-900">
                                     <FaEnvelope className="w-4 h-4 text-gray-400" />
-                                    <span className="font-semibold">{CUSTOMER_INFO.email}</span>
+                                    <span className="font-semibold">{profileData.email}</span>
                                 </div>
                             </div>
 
@@ -285,7 +362,7 @@ export default function CustomerProfilePage() {
                                 <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Phone Number</label>
                                 <div className="flex items-center gap-3 text-gray-900">
                                     <FaPhone className="w-4 h-4 text-gray-400" />
-                                    <span className="font-semibold">{CUSTOMER_INFO.phone}</span>
+                                    <span className="font-semibold">{profileData.phone}</span>
                                 </div>
                             </div>
 
@@ -293,7 +370,7 @@ export default function CustomerProfilePage() {
                                 <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Address</label>
                                 <div className="flex items-center gap-3 text-gray-900">
                                     <FaMapMarkerAlt className="w-4 h-4 text-gray-400" />
-                                    <span className="font-semibold">{CUSTOMER_INFO.address}</span>
+                                    <span className="font-semibold">{profileData.address}</span>
                                 </div>
                             </div>
                         </div>
@@ -315,7 +392,7 @@ export default function CustomerProfilePage() {
                     </div>
                     <div className="p-6">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            {DOCUMENTS.map((doc, idx) => (
+                            {documents.map((doc, idx) => (
                                 <div key={idx} className="border-2 border-gray-200 rounded-2xl p-6 hover:border-primary/50 transition-all">
                                     <div className="flex items-start justify-between mb-4">
                                         <div className="flex items-center gap-3">
@@ -826,7 +903,7 @@ export default function CustomerProfilePage() {
                                     Close
                                 </button>
                                 <button 
-                                    onClick={() => handleRemoveDocument(documentViewModal.type)}
+                                    onClick={() => handleRemoveDocument()}
                                     className="flex-1 px-4 py-2 border border-red-300 text-red-600 rounded-lg hover:bg-red-50 transition-colors text-sm font-semibold"
                                 >
                                     Remove

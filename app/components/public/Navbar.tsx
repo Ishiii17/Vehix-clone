@@ -4,12 +4,14 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
+import { useAuthState } from '../../contexts/AuthContext';
 
 export default function Navbar() {
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [isScrolled, setIsScrolled] = useState(false);
     const [activeSection, setActiveSection] = useState('home');
     const pathname = usePathname();
+    const { user } = useAuthState();
     const isHome = pathname === '/';
 
     useEffect(() => {
@@ -101,18 +103,29 @@ export default function Navbar() {
                         })}
 
                         <div className="flex items-center space-x-3">
-                            <Link
-                                href="/login"
-                                className="px-4 py-2 text-white hover:text-gray-200 font-medium transition-colors"
-                            >
-                                Log In
-                            </Link>
-                            <Link
-                                href="/signUp"
-                                className="px-6 py-2.5 bg-white text-primary rounded-full hover:bg-gray-100 hover:scale-105 font-medium transition-all shadow-md"
-                            >
-                                Sign Up
-                            </Link>
+                            {user ? (
+                                <Link
+                                    href={user.role === 'customer' ? '/customer' : '/dashboard'}
+                                    className="px-6 py-2.5 bg-white text-primary rounded-full hover:bg-gray-100 hover:scale-105 font-medium transition-all shadow-md"
+                                >
+                                    Dashboard
+                                </Link>
+                            ) : (
+                                <>
+                                    <Link
+                                        href="/login"
+                                        className="px-4 py-2 text-white hover:text-gray-200 font-medium transition-colors"
+                                    >
+                                        Log In
+                                    </Link>
+                                    <Link
+                                        href="/signUp"
+                                        className="px-6 py-2.5 bg-white text-primary rounded-full hover:bg-gray-100 hover:scale-105 font-medium transition-all shadow-md"
+                                    >
+                                        Sign Up
+                                    </Link>
+                                </>
+                            )}
                         </div>
                     </div>
 
@@ -157,20 +170,32 @@ export default function Navbar() {
                                 </Link>
                             ))}
                             <div className="flex flex-col space-y-2 pt-3 border-t border-white/10">
-                                <Link
-                                    href="/login"
-                                    className="px-3 py-2 text-center text-white hover:bg-white/10 rounded-lg font-medium transition-colors"
-                                    onClick={() => setIsMobileMenuOpen(false)}
-                                >
-                                    Log In
-                                </Link>
-                                <Link
-                                    href="/signUp"
-                                    className="px-3 py-2 text-center bg-white text-primary rounded-lg hover:bg-gray-100 font-medium transition-colors"
-                                    onClick={() => setIsMobileMenuOpen(false)}
-                                >
-                                    Sign Up
-                                </Link>
+                                {user ? (
+                                    <Link
+                                        href={user.role === 'customer' ? '/customer' : '/dashboard'}
+                                        className="px-3 py-2 text-center bg-white text-primary rounded-lg hover:bg-gray-100 font-medium transition-colors"
+                                        onClick={() => setIsMobileMenuOpen(false)}
+                                    >
+                                        Dashboard
+                                    </Link>
+                                ) : (
+                                    <>
+                                        <Link
+                                            href="/login"
+                                            className="px-3 py-2 text-center text-white hover:bg-white/10 rounded-lg font-medium transition-colors"
+                                            onClick={() => setIsMobileMenuOpen(false)}
+                                        >
+                                            Log In
+                                        </Link>
+                                        <Link
+                                            href="/signUp"
+                                            className="px-3 py-2 text-center bg-white text-primary rounded-lg hover:bg-gray-100 font-medium transition-colors"
+                                            onClick={() => setIsMobileMenuOpen(false)}
+                                        >
+                                            Sign Up
+                                        </Link>
+                                    </>
+                                )}
                             </div>
                         </div>
                     </div>

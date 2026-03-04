@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { FaChevronLeft, FaChevronRight, FaCalendarDay, FaClock, FaCar, FaUser, FaTimes, FaEdit, FaTrash } from 'react-icons/fa';
+import { supabase } from '../../lib/supabase';
 
 type EventType = 'pickup' | 'return' | 'maintenance' | 'inspection';
 
@@ -19,86 +20,6 @@ interface CalendarEvent {
     location?: string;
 }
 
-const SAMPLE_EVENTS: CalendarEvent[] = [
-    {
-        id: '1',
-        title: 'Toyota Vios Pickup',
-        date: new Date(new Date().getFullYear(), new Date().getMonth(), 5),
-        type: 'pickup',
-        car: 'Toyota Vios 2023',
-        time: '09:00 AM',
-        startHour: 9,
-        duration: 1,
-        customerName: 'John Doe',
-        vehicleImage: 'https://images.unsplash.com/photo-1590362891991-f776e747a588?q=80&w=2069&auto=format&fit=crop',
-        location: 'NAIA Terminal 3'
-    },
-    {
-        id: '2',
-        title: 'Honda City Return',
-        date: new Date(new Date().getFullYear(), new Date().getMonth(), 8),
-        type: 'return',
-        car: 'Honda City 2024',
-        time: '02:00 PM',
-        startHour: 14,
-        duration: 2.5,
-        customerName: 'Jane Smith',
-        vehicleImage: 'https://images.unsplash.com/photo-1617788138017-80ad40651399?q=80&w=2070&auto=format&fit=crop',
-        location: 'Makati Office'
-    },
-    {
-        id: '3',
-        title: 'Fortuner Maintenance',
-        date: new Date(new Date().getFullYear(), new Date().getMonth(), 15),
-        type: 'maintenance',
-        car: 'Toyota Fortuner',
-        time: '10:30 AM',
-        startHour: 10.5,
-        duration: 2,
-        customerName: 'Internal Service',
-        vehicleImage: 'https://images.unsplash.com/photo-1632245889029-e413142799c2?q=80&w=2070&auto=format&fit=crop',
-        location: 'Service Center'
-    },
-    {
-        id: '4',
-        title: 'Van Inspection',
-        date: new Date(new Date().getFullYear(), new Date().getMonth(), 20),
-        type: 'inspection',
-        car: 'Toyota Hiace',
-        time: '11:00 AM',
-        startHour: 11,
-        duration: 1.5,
-        customerName: 'Fleet Manager',
-        vehicleImage: 'https://images.unsplash.com/photo-1616455579100-2ce5e4ed2f38?q=80&w=2070&auto=format&fit=crop',
-        location: 'QC Garage'
-    },
-    {
-        id: '5',
-        title: 'Wigo Pickup',
-        date: new Date(new Date().getFullYear(), new Date().getMonth(), 22),
-        type: 'pickup',
-        car: 'Toyota Wigo',
-        time: '08:00 AM',
-        startHour: 8,
-        duration: 4,
-        customerName: 'Michael Brown',
-        vehicleImage: 'https://images.unsplash.com/photo-1621007947382-bb3c399a76be?q=80&w=2070&auto=format&fit=crop',
-        location: 'BGC Pickup Point'
-    },
-    {
-        id: '6',
-        title: 'Civic Service',
-        date: new Date(new Date().getFullYear(), new Date().getMonth(), 22),
-        type: 'maintenance',
-        car: 'Honda Civic',
-        time: '01:00 PM',
-        startHour: 13,
-        duration: 2,
-        customerName: 'Service Team',
-        vehicleImage: 'https://images.unsplash.com/photo-1609521263047-f8f205293f24?q=80&w=2070&auto=format&fit=crop',
-        location: 'Service Bay 2'
-    }
-];
 
 const EVENT_STYLES: Record<EventType, { bg: string, text: string, border: string, dot: string }> = {
     pickup: { bg: 'bg-green-50', text: 'text-green-700', border: 'border-green-200', dot: 'bg-green-500' },
@@ -120,7 +41,73 @@ export default function CalendarPage() {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isAddMode, setIsAddMode] = useState(false);
     const [editingEventId, setEditingEventId] = useState<string | null>(null);
-    const [events, setEvents] = useState<CalendarEvent[]>(SAMPLE_EVENTS);
+    const [events, setEvents] = useState<CalendarEvent[]>([]);
+
+    useEffect(() => {
+        async function fetchEvents() {
+            const { data, error } = await supabase
+                .from('reservations')
+                .select(`
+                    reservation_id,
+                    start_date,
+                    end_date,
+                    start_time,
+                    end_time,
+                    pickup_location,
+                    users ( first_name, last_name ),
+                    car ( brand, model )
+                `);
+            if (error) {
+                console.error('fetchCalendarEvents error:', error.message);
+                return;
+            }
+            if (!data) return;
+
+            const parseHour = (timeStr: string | null): number => {
+                if (!timeStr) return 9;
+                const [h, m] = timeStr.split(':').map(Number);
+                return h + (m || 0) / 60;
+            };
+
+            const mapped: CalendarEvent[] = [];
+            data.forEach((r: any) => {
+                const carName = r.car ? `${r.car.brand} ${r.car.model}` : 'Vehicle';
+                const customerName = r.users
+                    ? `${r.users.first_name ?? ''} ${r.users.last_name ?? ''}`.trim()
+                    : 'Customer';
+                if (r.start_date) {
+                    mapped.push({
+                        id: `pickup-${r.reservation_id}`,
+                        title: `${carName} Pickup`,
+                        date: new Date(r.start_date),
+                        type: 'pickup',
+                        car: carName,
+                        time: r.start_time ?? '09:00 AM',
+                        startHour: parseHour(r.start_time),
+                        duration: 1,
+                        customerName,
+                        location: r.pickup_location ?? '',
+                    });
+                }
+                if (r.end_date) {
+                    mapped.push({
+                        id: `return-${r.reservation_id}`,
+                        title: `${carName} Return`,
+                        date: new Date(r.end_date),
+                        type: 'return',
+                        car: carName,
+                        time: r.end_time ?? '05:00 PM',
+                        startHour: parseHour(r.end_time),
+                        duration: 1,
+                        customerName,
+                        location: r.pickup_location ?? '',
+                    });
+                }
+            });
+            setEvents(mapped);
+        }
+        fetchEvents();
+    }, []);
 
     // Form state
     const [formData, setFormData] = useState({

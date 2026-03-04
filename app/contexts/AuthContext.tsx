@@ -15,7 +15,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Track whether the initial session check is done
   const initialized = useRef(false);
 
-  const loadUserProfile = async (email: string): Promise<User | null> => {
+  const loadUserProfile = useCallback(async (email: string): Promise<User | null> => {
     try {
       const { data: publicUser, error } = await supabase
         .from('users')
@@ -58,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.error('loadUserProfile exception:', err);
       return null;
     }
-  };
+  }, []);
 
   useEffect(() => {
     // Safety net: if onAuthStateChange never fires within 5 seconds,
@@ -93,10 +93,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearTimeout(safetyTimer);
       authListener.subscription.unsubscribe();
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loadUserProfile]);
 
-  const login = async (email: string, password: string): Promise<User | null> => {
+  const login = useCallback(async (email: string, password: string): Promise<User | null> => {
     try {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
@@ -112,15 +111,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.error('Login error:', error);
       throw error;
     }
-  };
+  }, [loadUserProfile]);
 
-  const signUp = async (email: string, password: string, userData: Record<string, string>) => {
+  const signUp = useCallback(async (email: string, password: string, userData: Record<string, string>) => {
     try {
       const { error: authError } = await supabase.auth.signUp({ email, password });
       if (authError) throw authError;
 
       // Sign out immediately after auth signup to prevent onAuthStateChange
       // from trying to load the profile before we've inserted the public.users row.
+      // NOTE: Requires email confirmation to be DISABLED in Supabase Auth settings.
+      // If confirmation is enabled, this signOut() is a no-op but callers must
+      // redirect to a "check your email" page instead of calling login().
       await supabase.auth.signOut();
 
       // Look up the 'customer' role_id
@@ -163,9 +165,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       throw error;
     }
-  };
+  }, []);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     setIsLoading(true);
     try {
       await supabase.auth.signOut();
@@ -176,7 +178,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [router]);
 
   const hasRole = useCallback((roles: UserRole[]): boolean => {
     if (!user) return false;

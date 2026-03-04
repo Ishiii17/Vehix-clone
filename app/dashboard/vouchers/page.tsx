@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import { supabase } from '../../lib/supabase';
 
 interface RedemptionHistory {
     date: string;
@@ -60,68 +61,49 @@ export default function VouchersPage() {
         endsOn: '',
         maxUses: ''
     });
-    const [vouchers] = useState<Voucher[]>([
-        {
-            id: '1',
-            code: 'SUMMER20',
-            discount: '20% Off',
-            validFrom: 'July 1, 2025',
-            validUntil: 'August 31, 2025',
-            limit: 10,
-            used: 5,
-            status: 'Disabled',
-            redemptionHistory: [
-                {
-                    date: '2025-08-11',
-                    customer: 'Hiroshi Curimatmat',
-                    bookingId: '#BK-002',
-                    discount: '₱250'
-                },
-                {
-                    date: '2025-08-10',
-                    customer: 'Juan Dela Cruz',
-                    bookingId: '#BK-001',
-                    discount: '₱450'
-                }
-            ]
-        },
-        {
-            id: '2',
-            code: 'VIP-2025',
-            discount: '₱1,000 Off',
-            validFrom: 'January 1, 2025',
-            validUntil: 'August 31, 2025',
-            limit: 5,
-            used: 1,
-            status: 'Expired',
-            redemptionHistory: [
-                {
-                    date: '2025-07-15',
-                    customer: 'Maria Santos',
-                    bookingId: '#BK-003',
-                    discount: '₱1,000'
-                }
-            ]
-        },
-        {
-            id: '3',
-            code: 'STAN-OFF',
-            discount: '₱500 Off',
-            validFrom: 'March 15, 2025',
-            validUntil: 'August 31, 2025',
-            limit: 5,
-            used: 1,
-            status: 'Disabled',
-            redemptionHistory: [
-                {
-                    date: '2025-06-20',
-                    customer: 'Pedro Reyes',
-                    bookingId: '#BK-004',
-                    discount: '₱500'
-                }
-            ]
+    const [isLoading, setIsLoading] = useState(true);
+    const [vouchers, setVouchers] = useState<Voucher[]>([]);
+
+    useEffect(() => {
+        async function fetchVouchers() {
+            setIsLoading(true);
+            const { data, error } = await supabase
+                .from('vouchers')
+                .select('voucher_id, voucher_code, discount_type, discount_value, valid_from, valid_until, max_uses, times_used, status')
+                .order('valid_until', { ascending: false });
+            if (error) {
+                console.error('fetchVouchers error:', error.message);
+            } else if (data) {
+                const formatDiscount = (type: string, value: number) => {
+                    if (type === 'percentage') return `${value}% Off`;
+                    return `₱${Number(value).toLocaleString()} Off`;
+                };
+                const formatDate = (d: string) => {
+                    if (!d) return '';
+                    return new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+                };
+                const mapStatus = (s: string): 'Active' | 'Expired' | 'Disabled' => {
+                    if (s === 'active') return 'Active';
+                    if (s === 'expired') return 'Expired';
+                    return 'Disabled';
+                };
+                setVouchers(data.map((v: any) => ({
+                    id: v.voucher_id,
+                    code: v.voucher_code ?? '',
+                    discount: formatDiscount(v.discount_type, Number(v.discount_value)),
+                    validFrom: formatDate(v.valid_from),
+                    validUntil: formatDate(v.valid_until),
+                    limit: v.max_uses ?? 0,
+                    used: v.times_used ?? 0,
+                    status: mapStatus(v.status ?? ''),
+                    redemptionHistory: [],
+                })));
+            }
+            setIsLoading(false);
         }
-    ]);
+        fetchVouchers();
+    }, []);
+
 
     const { totalPromotions, activePromotions, expiredPromotions, disabledPromotions } = useMemo(() =>
         vouchers.reduce((acc, v) => {

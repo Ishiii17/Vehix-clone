@@ -1,72 +1,31 @@
 'use client';
 
 import Link from 'next/link';
-import { Fragment } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { FaCar, FaCalendarCheck } from 'react-icons/fa';
+import { supabase } from '../lib/supabase';
+import { useAuthState } from '../contexts/AuthContext';
 
-// Sample Data
-const STATS = {
-    totalBookings: 12,
-    activeBookings: 2,
-};
+interface CurrentBooking {
+    id: string;
+    vehicleModel: string;
+    plateNumber: string;
+    startDate: string;
+    endDate: string;
+    totalAmount: number;
+    status: string;
+}
 
-const CURRENT_BOOKINGS = [
-    {
-        id: 'BK-2024-001',
-        vehicleModel: 'Toyota Vios 2023',
-        plateNumber: 'ABC-1234',
-        startDate: '2024-02-10',
-        endDate: '2024-02-12',
-        totalAmount: 5000,
-        status: 'active'
-    },
-    {
-        id: 'BK-2024-002',
-        vehicleModel: 'Honda City 2024',
-        plateNumber: 'DEF-5678',
-        startDate: '2024-01-20',
-        endDate: '2024-01-23',
-        totalAmount: 15000,
-        status: 'active'
-    }
-];
-
-const RECENT_BOOKINGS = [
-    {
-        id: 'BK-2024-002',
-        vehicleModel: 'Honda City 2024',
-        plateNumber: 'XYZ-5678',
-        startDate: '2024-01-20',
-        endDate: '2024-01-23',
-        inspectedBy: 'John Mechanic',
-        vehiclePhoto: '/images/city.png', // Placeholder
-        status: 'completed',
-        inspectionPhotos: [
-            '/images/inspection1.jpg',
-            '/images/inspection2.jpg',
-            '/images/inspection3.jpg',
-            '/images/inspection4.jpg',
-            '/images/inspection5.jpg'
-        ]
-    },
-    {
-        id: 'BK-2024-003',
-        vehicleModel: 'Mitsubishi Xpander',
-        plateNumber: 'MNO-9012',
-        startDate: '2023-12-15',
-        endDate: '2023-12-18',
-        inspectedBy: 'Sarah Tech',
-        vehiclePhoto: '/images/xpander.png', // Placeholder
-        status: 'completed',
-        inspectionPhotos: [
-            '/images/inspection6.jpg',
-            '/images/inspection7.jpg',
-            '/images/inspection8.jpg',
-            '/images/inspection9.jpg',
-            '/images/inspection10.jpg'
-        ]
-    }
-];
+interface RecentBooking {
+    id: string;
+    vehicleModel: string;
+    plateNumber: string;
+    startDate: string;
+    endDate: string;
+    status: string;
+    inspectionPhotos?: string[];
+    inspectedBy?: string;
+}
 
 const STATUS_STYLES = {
     active: 'bg-green-100 text-green-700 border-green-200',
@@ -76,6 +35,59 @@ const STATUS_STYLES = {
 };
 
 export default function CustomerDashboardPage() {
+    const { user } = useAuthState();
+    const [currentBookings, setCurrentBookings] = useState<CurrentBooking[]>([]);
+    const [recentBookings, setRecentBookings] = useState<RecentBooking[]>([]);
+    const [stats, setStats] = useState({ totalBookings: 0, activeBookings: 0 });
+
+    useEffect(() => {
+        if (!user?.id) return;
+        async function fetchCustomerData() {
+            const { data, error } = await supabase
+                .from('reservations')
+                .select(`
+                    reservation_id,
+                    reference_code,
+                    rental_price,
+                    status,
+                    start_date,
+                    end_date,
+                    car ( brand, model, plate_number )
+                `)
+                .eq('user_id', user!.id)
+                .order('created_at', { ascending: false });
+
+            if (error) {
+                console.error('fetchCustomerData error:', error.message);
+                return;
+            }
+            const all = data ?? [];
+            const active = all.filter((r: any) => r.status === 'active' || r.status === 'pending');
+            const recent = all.filter((r: any) => r.status === 'completed' || r.status === 'cancelled');
+
+            setStats({ totalBookings: all.length, activeBookings: active.length });
+            setCurrentBookings(active.map((r: any) => ({
+                id: r.reference_code ?? r.reservation_id,
+                vehicleModel: r.car ? `${r.car.brand} ${r.car.model}` : 'Vehicle',
+                plateNumber: r.car?.plate_number ?? '',
+                startDate: r.start_date ?? '',
+                endDate: r.end_date ?? '',
+                totalAmount: Number(r.rental_price ?? 0),
+                status: r.status ?? 'pending',
+            })));
+            setRecentBookings(recent.slice(0, 5).map((r: any) => ({
+                id: r.reference_code ?? r.reservation_id,
+                vehicleModel: r.car ? `${r.car.brand} ${r.car.model}` : 'Vehicle',
+                plateNumber: r.car?.plate_number ?? '',
+                startDate: r.start_date ?? '',
+                endDate: r.end_date ?? '',
+                status: r.status ?? 'completed',
+                inspectionPhotos: [],
+            })));
+        }
+        fetchCustomerData();
+    }, [user?.id]);
+
     return (
         <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
             {/* Stats Grid */}
@@ -84,7 +96,7 @@ export default function CustomerDashboardPage() {
                 <div className="bg-white p-6 rounded-3xl shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] border border-gray-100 flex items-center justify-between hover:-translate-y-1 transition-transform duration-300">
                     <div>
                         <p className="text-gray-500 text-sm font-medium">Total Bookings</p>
-                        <h3 className="text-3xl font-bold text-gray-900 mt-1 tracking-tight">{STATS.totalBookings}</h3>
+                        <h3 className="text-3xl font-bold text-gray-900 mt-1 tracking-tight">{stats.totalBookings}</h3>
                     </div>
                     <div className="p-3 bg-blue-50 text-blue-600 rounded-2xl">
                         <FaCalendarCheck className="w-6 h-6" />
@@ -95,7 +107,7 @@ export default function CustomerDashboardPage() {
                 <div className="bg-white p-6 rounded-3xl shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] border border-gray-100 flex items-center justify-between hover:-translate-y-1 transition-transform duration-300">
                     <div>
                         <p className="text-gray-500 text-sm font-medium">Active Bookings</p>
-                        <h3 className="text-3xl font-bold text-gray-900 mt-1 tracking-tight">{STATS.activeBookings}</h3>
+                        <h3 className="text-3xl font-bold text-gray-900 mt-1 tracking-tight">{stats.activeBookings}</h3>
                     </div>
                     <div className="p-3 bg-green-50 text-green-600 rounded-2xl">
                         <FaCar className="w-6 h-6" />
@@ -120,8 +132,8 @@ export default function CustomerDashboardPage() {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
-                            {CURRENT_BOOKINGS.map((booking, idx) => (
-                                <tr key={idx} className="hover:bg-gray-50/50 transition-colors">
+                            {currentBookings.map((booking) => (
+                                <tr key={booking.id} className="hover:bg-gray-50/50 transition-colors">
                                     <td className="px-8 py-5 text-sm font-bold text-gray-900">{booking.vehicleModel}</td>
                                     <td className="px-8 py-5 text-sm text-gray-500 font-mono">{booking.plateNumber}</td>
                                     <td className="px-8 py-5 text-sm text-gray-700">
@@ -159,7 +171,7 @@ export default function CustomerDashboardPage() {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
-                            {RECENT_BOOKINGS.map((booking) => (
+                            {recentBookings.map((booking) => (
                                 <Fragment key={booking.id}>
                                     <tr className="hover:bg-gray-50/50 transition-colors border-l-4 border-transparent hover:border-gray-200">
                                         <td className="px-8 py-5">

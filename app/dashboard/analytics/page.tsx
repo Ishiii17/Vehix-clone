@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useMemo, useTransition } from 'react';
+import { useState, useMemo, useTransition, useEffect } from 'react';
+import { supabase } from '../../lib/supabase';
 import RoleGuard from '../../components/dashboard/RoleGuard';
 import {
   FaChartLine, FaShoppingCart, FaCar, FaChartBar, FaArrowUp, FaArrowDown,
@@ -326,6 +327,32 @@ export default function AnalyticsPage() {
     endDate: new Date()
   });
 
+  // TODO: Replace with server-side aggregation queries when analytics table is populated
+  const [kpiStats, setKpiStats] = useState({
+    totalBookings: 0,
+    totalRevenue: 0,
+    activeFleet: 0,
+    totalVehicles: 0,
+  });
+
+  useEffect(() => {
+    async function fetchKPIs() {
+      const [bookingsRes, fleetRes] = await Promise.all([
+        supabase.from('reservations').select('rental_price, status'),
+        supabase.from('car').select('car_id, status'),
+      ]);
+      const bookings = bookingsRes.data ?? [];
+      const fleet = fleetRes.data ?? [];
+      setKpiStats({
+        totalBookings: bookings.length,
+        totalRevenue: bookings.reduce((sum: number, b: any) => sum + Number(b.rental_price ?? 0), 0),
+        activeFleet: fleet.filter((c: any) => c.status === 'available').length,
+        totalVehicles: fleet.length,
+      });
+    }
+    fetchKPIs();
+  }, []);
+
   return (
     <RoleGuard requiredModule="analytics">
       <div className="space-y-5">
@@ -357,7 +384,7 @@ export default function AnalyticsPage() {
 
         {/* Tab Content */}
         <div className={isPending ? 'opacity-60 pointer-events-none transition-opacity duration-150' : ''}>
-          {activeTab === 'overview' && <OverviewTab dateRange={dateRange} />}
+          {activeTab === 'overview' && <OverviewTab dateRange={dateRange} kpiStats={kpiStats} />}
           {activeTab === 'sales' && <SalesTab dateRange={dateRange} />}
           {activeTab === 'fleet' && <FleetTab dateRange={dateRange} />}
           {activeTab === 'metrics' && <MetricsTab dateRange={dateRange} />}
@@ -369,11 +396,10 @@ export default function AnalyticsPage() {
 
 // ─── Tab 1: Overview ────────────────────────────────────────
 
-function OverviewTab({ dateRange }: { dateRange: DateRangeValue }) {
+function OverviewTab({ dateRange, kpiStats }: { dateRange: DateRangeValue; kpiStats: { totalBookings: number; totalRevenue: number; activeFleet: number; totalVehicles: number } }) {
   const [chartMode, setChartMode] = useState<'bookings' | 'income'>('income');
 
   const chartData = useMemo(() => getChartDataForRange(dateRange), [dateRange]);
-  const scaledIncome = useMemo(() => scaleValue(1488000, dateRange), [dateRange]);
   const scaledBookings = useMemo(() => scaleValue(124, dateRange), [dateRange]);
   const totalChartIncome = useMemo(() => chartData.data.reduce((a: number, b) => a + Number(b.income), 0), [chartData]);
   const totalChartBookings = useMemo(() => chartData.data.reduce((a: number, b) => a + Number(b.bookings), 0), [chartData]);
@@ -386,8 +412,8 @@ function OverviewTab({ dateRange }: { dateRange: DateRangeValue }) {
     <div className="space-y-5">
       {/* Metric Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <MetricCard label="Total Income" value={peso(scaledIncome)} subtitle={`${scaledBookings} bookings · ${label}`} change={14.8} icon={FaShoppingCart} />
-        <MetricCard label="Active Bookings" value={scaleValue(23, dateRange)} subtitle={`${scaleValue(18, dateRange)} on road`} icon={FaCalendarAlt} iconColor="text-blue-600 bg-blue-50" />
+        <MetricCard label="Total Income" value={peso(kpiStats.totalRevenue)} subtitle={`${kpiStats.totalBookings} bookings · ${label}`} change={14.8} icon={FaShoppingCart} />
+        <MetricCard label="Active Bookings" value={kpiStats.totalBookings} subtitle={`${kpiStats.activeFleet} fleet active`} icon={FaCalendarAlt} iconColor="text-blue-600 bg-blue-50" />
         <MetricCard label="Fleet Utilization" value="67%" subtitle="Target: 75%" icon={FaTachometerAlt} iconColor="text-amber-600 bg-amber-50" />
         <MetricCard label="System Speed" value="18m" subtitle="Avg confirmation · AI: 2.3s" icon={FaRobot} iconColor="text-purple-600 bg-purple-50" />
         <MetricCard label="Satisfaction" value="4.6 ★" subtitle={`${scaleValue(87, dateRange)} reviews · ${label}`} change={5} icon={FaStar} iconColor="text-yellow-500 bg-yellow-50" />

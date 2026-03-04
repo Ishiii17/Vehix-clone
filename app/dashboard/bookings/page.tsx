@@ -1,15 +1,8 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { FaCalendarAlt, FaChartLine, FaCheckCircle, FaTimes, FaExclamationTriangle, FaSearch, FaFilePdf, FaUser, FaMapMarkerAlt, FaClock, FaHashtag, FaMoneyBillWave, FaFileAlt } from 'react-icons/fa';
-
-// Placeholder data — replace with API calls
-const BOOKING_STATS = {
-    totalBookings: 6,
-    active: 1,
-    pending: 2,
-    completed: 2,
-};
+import { supabase } from '../../lib/supabase';
 
 type BookingStatus = 'Pending' | 'Active' | 'Completed' | 'Cancelled';
 type FilterTab = 'All' | BookingStatus;
@@ -35,15 +28,6 @@ interface Booking {
     referenceNumber?: string;
 }
 
-const BOOKINGS: Booking[] = [
-    { id: 'BK001', customer: 'Juan Dela Cruz', role: 'Renter', vehicle: 'Toyota Vios', startDate: '2025-08-06', endDate: '2025-08-09', amount: '₱4,780', status: 'Active', facebookProfile: 'https://www.facebook.com/juan.delacruz', startTime: '8:00 AM', endTime: '8:00 AM', pickUpLocation: 'Ayala Center Cebu', purpose: 'Vacation trip in Cebu City', totalCost: '₱5,000', reservationFee: '₱2,500', referenceNumber: '403160628317' },
-    { id: 'BK002', customer: 'John Smith', role: 'Driver', vehicle: 'Toyota Vios', startDate: '2025-08-06', endDate: '2025-08-09', amount: '₱5,000', status: 'Pending', facebookProfile: 'https://www.facebook.com/john.smith', startTime: '8:00 AM', endTime: '8:00 AM', pickUpLocation: 'SM City Cebu', purpose: 'Business trip', totalCost: '₱5,000', reservationFee: '₱2,500', referenceNumber: '403160628317' },
-    { id: 'BK003', customer: 'John Doe', role: 'Renter', vehicle: 'Toyota Wigo', startDate: '2025-01-15', endDate: '2025-01-18', amount: '₱5,000', status: 'Completed', facebookProfile: 'https://www.facebook.com/john.doe', startTime: '10:00 AM', endTime: '6:00 PM', pickUpLocation: 'IT Park Cebu', purpose: 'Weekend getaway', totalCost: '₱5,000', reservationFee: '₱2,500', referenceNumber: '503260729418' },
-    { id: 'BK004', customer: 'John Ian', role: 'Renter', vehicle: 'Toyota Wigo', startDate: '2025-01-15', endDate: '2025-01-18', amount: '₱5,000', status: 'Completed', facebookProfile: 'https://www.facebook.com/john.ian', startTime: '7:00 AM', endTime: '7:00 PM', pickUpLocation: 'Mactan Airport', purpose: 'Family reunion', totalCost: '₱5,000', reservationFee: '₱2,500', referenceNumber: '604370830519' },
-    { id: 'BK005', customer: 'Maria Santos', role: 'Renter', vehicle: 'Toyota Innova', startDate: '2025-07-01', endDate: '2025-07-05', amount: '₱8,500', status: 'Pending', facebookProfile: 'https://www.facebook.com/maria.santos', startTime: '6:00 AM', endTime: '6:00 PM', pickUpLocation: 'Robinsons Galleria Cebu', purpose: 'Province visit', totalCost: '₱8,500', reservationFee: '₱4,250', referenceNumber: '705480931620' },
-    { id: 'BK006', customer: 'Carlos Reyes', role: 'Driver', vehicle: 'Toyota Fortuner', startDate: '2025-03-10', endDate: '2025-03-12', amount: '₱12,000', status: 'Cancelled', facebookProfile: 'https://www.facebook.com/carlos.reyes', startTime: '8:00 AM', endTime: '8:00 AM', pickUpLocation: 'Cebu Business Park', purpose: 'Corporate event', totalCost: '₱12,000', reservationFee: '₱6,000', referenceNumber: '806591032721' },
-];
-
 const STATUS_STYLES: Record<BookingStatus, string> = {
     Pending: 'bg-yellow-100 text-yellow-700 border-yellow-200',
     Active: 'bg-blue-100 text-blue-700 border-blue-200',
@@ -57,16 +41,80 @@ export default function BookingsPage() {
     const [viewBooking, setViewBooking] = useState<Booking | null>(null);
     const [rejectBooking, setRejectBooking] = useState<Booking | null>(null);
     const [approveBooking, setApproveBooking] = useState<Booking | null>(null);
+    const [bookings, setBookings] = useState<Booking[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
 
     const filters: FilterTab[] = ['All', 'Pending', 'Active', 'Completed', 'Cancelled'];
 
+    useEffect(() => {
+        async function fetchBookings() {
+            setIsLoading(true);
+            const { data, error } = await supabase
+                .from('reservations')
+                .select(`
+                    reservation_id,
+                    reference_code,
+                    rental_price,
+                    status,
+                    start_date,
+                    end_date,
+                    start_time,
+                    end_time,
+                    pickup_location,
+                    users ( first_name, last_name ),
+                    car ( brand, model )
+                `)
+                .order('created_at', { ascending: false });
+
+            if (error) {
+                console.error('fetchBookings error:', error.message);
+            } else if (data) {
+                const capitalizeStatus = (s: string): BookingStatus => {
+                    const map: Record<string, BookingStatus> = { pending: 'Pending', active: 'Active', completed: 'Completed', cancelled: 'Cancelled' };
+                    return map[s?.toLowerCase()] ?? 'Pending';
+                };
+                setBookings(data.map((r: any) => {
+                    const customerName = r.users
+                        ? `${r.users.first_name ?? ''} ${r.users.last_name ?? ''}`.trim()
+                        : 'Unknown';
+                    const vehicleName = r.car
+                        ? `${r.car.brand} ${r.car.model}`
+                        : 'Unknown';
+                    return {
+                        id: r.reference_code ?? r.reservation_id?.slice(0, 8).toUpperCase(),
+                        customer: customerName,
+                        role: 'Renter',
+                        vehicle: vehicleName,
+                        startDate: r.start_date ?? '',
+                        endDate: r.end_date ?? '',
+                        amount: r.rental_price != null ? `₱${Number(r.rental_price).toLocaleString()}` : '₱0',
+                        status: capitalizeStatus(r.status),
+                        startTime: r.start_time ?? undefined,
+                        endTime: r.end_time ?? undefined,
+                        pickUpLocation: r.pickup_location ?? undefined,
+                    };
+                }));
+            }
+            setIsLoading(false);
+        }
+        fetchBookings();
+    }, []);
+
+    const bookingStats = useMemo(() => ({
+        totalBookings: bookings.length,
+        active: bookings.filter(b => b.status === 'Active').length,
+        pending: bookings.filter(b => b.status === 'Pending').length,
+        completed: bookings.filter(b => b.status === 'Completed').length,
+    }), [bookings]);
+
     const filteredBookings = useMemo(
-        () => activeFilter === 'All' ? BOOKINGS : BOOKINGS.filter(b => b.status === activeFilter),
-        [activeFilter]
+        () => activeFilter === 'All' ? bookings : bookings.filter(b => b.status === activeFilter),
+        [activeFilter, bookings]
     );
 
     const showSuccess = (message: string) => {
         setSuccessMessage(message);
+        setTimeout(() => setSuccessMessage(''), 3000);
     };
 
     return (
@@ -82,7 +130,7 @@ export default function BookingsPage() {
                         <span className="text-sm font-medium text-gray-500">Total Bookings</span>
                         <FaCalendarAlt className="w-4 h-4 text-orange-500" />
                     </div>
-                    <p className="text-4xl font-bold text-gray-900">{BOOKING_STATS.totalBookings}</p>
+                    <p className="text-4xl font-bold text-gray-900">{bookingStats.totalBookings}</p>
                 </div>
 
                 <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow border-t-4 border-t-blue-400">
@@ -90,7 +138,7 @@ export default function BookingsPage() {
                         <span className="text-sm font-medium text-gray-500">Active</span>
                         <FaChartLine className="w-4 h-4 text-blue-400" />
                     </div>
-                    <p className="text-4xl font-bold text-gray-900">{BOOKING_STATS.active}</p>
+                    <p className="text-4xl font-bold text-gray-900">{bookingStats.active}</p>
                 </div>
 
                 <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow border-t-4 border-t-amber-700">
@@ -98,7 +146,7 @@ export default function BookingsPage() {
                         <span className="text-sm font-medium text-gray-500">Pending</span>
                         <FaChartLine className="w-4 h-4 text-amber-700" />
                     </div>
-                    <p className="text-4xl font-bold text-gray-900">{BOOKING_STATS.pending}</p>
+                    <p className="text-4xl font-bold text-gray-900">{bookingStats.pending}</p>
                 </div>
 
                 <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow border-t-4 border-t-green-500">
@@ -106,9 +154,13 @@ export default function BookingsPage() {
                         <span className="text-sm font-medium text-gray-500">Completed</span>
                         <FaCheckCircle className="w-4 h-4 text-green-500" />
                     </div>
-                    <p className="text-4xl font-bold text-gray-900">{BOOKING_STATS.completed}</p>
+                    <p className="text-4xl font-bold text-gray-900">{bookingStats.completed}</p>
                 </div>
             </div>
+
+            {isLoading && (
+                <div className="text-center py-8 text-gray-400 text-sm">Loading bookings...</div>
+            )}
 
             {/* Reservations Section */}
             <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">

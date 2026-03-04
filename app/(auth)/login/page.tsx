@@ -32,14 +32,17 @@ export default function LoginPage() {
       const user = await login(email, password);
       // Route based on role
       if (user?.role === 'customer') {
+        setLoading(false);
         router.push('/customer');
       } else if (user?.role === 'admin' || user?.role === 'staff') {
+        setLoading(false);
         router.push('/dashboard');
       } else if (user === null) {
         // Profile not found in public.users table — show a clear error instead of redirecting blindly
         setErrorMsg('Account setup incomplete. Please contact support or try signing up again.');
         setLoading(false);
       } else {
+        setLoading(false);
         router.push('/dashboard');
       }
     } catch (error: any) {

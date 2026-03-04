@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthState, useAuthActions } from '../../contexts/AuthContext';
 import { UserRole } from '../../types/auth';
@@ -22,18 +22,23 @@ export default function RoleGuard({
   const { hasRole, hasAccess } = useAuthActions();
   const router = useRouter();
 
-  useEffect(() => {
-    if (isLoading) return;
+  // Single source of truth: null = still loading, true = authorized, false = denied
+  const isAuthorized = useMemo((): boolean | null => {
+    if (isLoading) return null;
+    if (!user) return false;
+    if (allowedRoles && !hasRole(allowedRoles)) return false;
+    if (requiredModule && !hasAccess(requiredModule)) return false;
+    return true;
+  }, [isLoading, user, allowedRoles, requiredModule, hasRole, hasAccess]);
 
-    // Not logged in
+  useEffect(() => {
+    if (isAuthorized !== false) return;
+
     if (!user) {
       router.push(fallbackUrl);
       return;
     }
-
-    // Check role-based access
     if (allowedRoles && !hasRole(allowedRoles)) {
-      // Redirect based on user role
       if (user.role === 'customer') {
         router.push('/customer');
       } else if (user.role === 'staff') {
@@ -43,16 +48,10 @@ export default function RoleGuard({
       }
       return;
     }
+    router.push('/dashboard');
+  }, [isAuthorized, user, allowedRoles, hasRole, fallbackUrl, router]);
 
-    // Check module-based access
-    if (requiredModule && !hasAccess(requiredModule)) {
-      router.push('/dashboard');
-      return;
-    }
-  }, [user, isLoading, allowedRoles, requiredModule, hasRole, hasAccess, router, fallbackUrl]);
-
-  // Show loading state
-  if (isLoading) {
+  if (isAuthorized === null) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="text-center">
@@ -63,17 +62,7 @@ export default function RoleGuard({
     );
   }
 
-  // Not authorized
-  if (!user) {
-    return null;
-  }
-
-  // Check permissions
-  if (allowedRoles && !hasRole(allowedRoles)) {
-    return null;
-  }
-
-  if (requiredModule && !hasAccess(requiredModule)) {
+  if (!isAuthorized) {
     return null;
   }
 

@@ -20,9 +20,6 @@ export default function CarsSection() {
     const [capacity, setCapacity] = useState('Any');
     const [transmission, setTransmission] = useState('All');
     const [fuelType, setFuelType] = useState('All');
-    const [startDate, setStartDate] = useState('');
-    const [endDate, setEndDate] = useState('');
-
     // Filtered cars based on selected filters
     const filteredCars = useMemo(() => {
         return carsData.filter((car) => {
@@ -39,12 +36,9 @@ export default function CarsSection() {
             // Filter by fuel type
             if (fuelType !== 'All' && car.fuel !== fuelType) return false;
 
-            // Date filtering would typically check against booking availability
-            // For now, we'll just return true if dates are set (placeholder logic)
-
             return true;
         });
-    }, [carType, capacity, transmission, fuelType, startDate, endDate]);
+    }, [carType, capacity, transmission, fuelType]);
 
     return (
         <section className="w-full bg-background py-20">
@@ -115,27 +109,6 @@ export default function CarsSection() {
                             </select>
                         </div>
 
-                        {/* Start Date */}
-                        <div>
-                            <label className="block text-sm font-medium text-foreground/70 mb-2">Start Date</label>
-                            <input
-                                type="date"
-                                value={startDate}
-                                onChange={(e) => setStartDate(e.target.value)}
-                                className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all text-gray-600"
-                            />
-                        </div>
-
-                        {/* End Date */}
-                        <div>
-                            <label className="block text-sm font-medium text-foreground/70 mb-2">End Date</label>
-                            <input
-                                type="date"
-                                value={endDate}
-                                onChange={(e) => setEndDate(e.target.value)}
-                                className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all text-gray-600"
-                            />
-                        </div>
                     </div>
                 </div>
             </div>

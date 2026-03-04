@@ -2,32 +2,23 @@
 
 import { useState, useRef, useEffect, useMemo } from 'react';
 
-// ─── Shared click-outside: single global listener delegates to all handlers ───
-const _clickOutsideHandlers = new Set<(e: MouseEvent) => void>();
-
-function _initGlobalClickListener() {
-  if (typeof document === 'undefined') return;
-  document.addEventListener('mousedown', (e) => {
-    _clickOutsideHandlers.forEach((handler) => handler(e));
-  });
-}
-
-let _clickListenerReady = false;
-
 function useClickOutside(ref: React.RefObject<HTMLDivElement | null>, onClose: () => void) {
+  const savedOnClose = useRef(onClose);
+
   useEffect(() => {
-    if (!_clickListenerReady) {
-      _clickListenerReady = true;
-      _initGlobalClickListener();
-    }
+    savedOnClose.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
     const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+      if (ref.current && !ref.current.contains(e.target as Node)) savedOnClose.current();
     };
-    _clickOutsideHandlers.add(handler);
-    return () => { _clickOutsideHandlers.delete(handler); };
-  }, []); // safe: ref is stable, setOpen setter from useState is stable
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [ref]);
 }
 import { FaFileAlt } from 'react-icons/fa';
+import { supabase } from '../../lib/supabase';
 import RoleGuard from '../../components/dashboard/RoleGuard';
 
 // Types
@@ -45,29 +36,6 @@ interface LogEntry {
   entity: string;
 }
 
-// Sample data — 20 entries
-const LOGS: LogEntry[] = [
-  { id: 1, timestamp: 'Feb 13, 2026 14:32:10', severity: 'Info', category: 'Booking', action: 'booking.created', status: 'Success', entity: 'BK-20241' },
-  { id: 2, timestamp: 'Feb 13, 2026 14:28:45', severity: 'Info', category: 'Booking', action: 'booking.confirmed', status: 'Success', entity: 'BK-20240' },
-  { id: 3, timestamp: 'Feb 13, 2026 14:15:22', severity: 'Warning', category: 'Booking', action: 'booking.cancelled', status: 'Success', entity: 'BK-20238' },
-  { id: 4, timestamp: 'Feb 13, 2026 13:58:03', severity: 'Info', category: 'Vehicle', action: 'vehicle.checked_out', status: 'Success', entity: 'VH-1042 (Toyota Camry)' },
-  { id: 5, timestamp: 'Feb 13, 2026 13:45:11', severity: 'Info', category: 'Vehicle', action: 'vehicle.returned', status: 'Success', entity: 'VH-1039 (Honda Civic)' },
-  { id: 6, timestamp: 'Feb 13, 2026 13:30:50', severity: 'Warning', category: 'Vehicle', action: 'vehicle.maintenance_scheduled', status: 'Pending', entity: 'VH-1035 (Ford Mustang)' },
-  { id: 7, timestamp: 'Feb 13, 2026 13:12:33', severity: 'Info', category: 'Payment', action: 'payment.processed', status: 'Success', entity: 'PAY-88432' },
-  { id: 8, timestamp: 'Feb 13, 2026 12:55:18', severity: 'Error', category: 'Payment', action: 'payment.failed', status: 'Failed', entity: 'PAY-88430' },
-  { id: 9, timestamp: 'Feb 13, 2026 12:40:05', severity: 'Info', category: 'User', action: 'user.login', status: 'Success', entity: 'USR-4521' },
-  { id: 10, timestamp: 'Feb 13, 2026 12:35:44', severity: 'Warning', category: 'User', action: 'user.password_reset', status: 'Success', entity: 'USR-4518' },
-  { id: 11, timestamp: 'Feb 13, 2026 12:20:30', severity: 'Info', category: 'System', action: 'system.backup_completed', status: 'Success', entity: 'SYS-BACKUP-0213' },
-  { id: 12, timestamp: 'Feb 13, 2026 12:05:12', severity: 'Error', category: 'System', action: 'system.email_failed', status: 'Failed', entity: 'SYS-EMAIL-0213' },
-  { id: 13, timestamp: 'Feb 13, 2026 11:50:28', severity: 'Info', category: 'Booking', action: 'booking.updated', status: 'Success', entity: 'BK-20235' },
-  { id: 14, timestamp: 'Feb 13, 2026 11:35:09', severity: 'Info', category: 'Vehicle', action: 'vehicle.registered', status: 'Success', entity: 'VH-1043 (Nissan Altima)' },
-  { id: 15, timestamp: 'Feb 13, 2026 11:20:55', severity: 'Warning', category: 'Payment', action: 'payment.refund_initiated', status: 'Pending', entity: 'PAY-88428' },
-  { id: 16, timestamp: 'Feb 13, 2026 11:05:41', severity: 'Info', category: 'User', action: 'user.registered', status: 'Success', entity: 'USR-4522' },
-  { id: 17, timestamp: 'Feb 13, 2026 10:50:33', severity: 'Error', category: 'Booking', action: 'booking.payment_timeout', status: 'Failed', entity: 'BK-20233' },
-  { id: 18, timestamp: 'Feb 13, 2026 10:35:19', severity: 'Info', category: 'System', action: 'system.cron_executed', status: 'Success', entity: 'SYS-CRON-0213' },
-  { id: 19, timestamp: 'Feb 13, 2026 10:20:07', severity: 'Warning', category: 'Vehicle', action: 'vehicle.inspection_due', status: 'Pending', entity: 'VH-1030 (Hyundai Accent)' },
-  { id: 20, timestamp: 'Feb 13, 2026 10:05:50', severity: 'Info', category: 'Payment', action: 'payment.processed', status: 'Success', entity: 'PAY-88425' },
-];
 
 // Styles
 const SEVERITY_STYLES: Record<Severity, string> = {
@@ -196,13 +164,43 @@ export default function SystemLogsPage() {
   const [categoryFilter, setCategoryFilter] = useState('');
   const [severityFilter, setSeverityFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [logs, setLogs] = useState<LogEntry[]>([]);
 
-  const filteredLogs = useMemo(() => LOGS.filter(log => {
+  useEffect(() => {
+    async function fetchLogs() {
+      const { data, error } = await supabase
+        .from('activity_log')
+        .select('log_id, activity, timestamp, user_id')
+        .order('timestamp', { ascending: false })
+        .limit(100);
+      if (error) {
+        console.error('fetchLogs error:', error.message);
+      } else if (data) {
+        setLogs(data.map((entry, i) => {
+          const ts = (entry as { timestamp?: string }).timestamp
+            ? new Date((entry as { timestamp: string }).timestamp).toLocaleString('en-US', { month: 'short', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+            : '';
+          return {
+            id: i + 1,
+            timestamp: ts,
+            severity: 'Info' as const,
+            category: 'System' as const,
+            action: (entry as { activity?: string }).activity ?? 'activity',
+            status: 'Success' as const,
+            entity: ((entry as { user_id?: string }).user_id ?? 'system').slice(0, 8),
+          };
+        }));
+      }
+    }
+    fetchLogs();
+  }, []);
+
+  const filteredLogs = useMemo(() => logs.filter(log => {
     if (categoryFilter && log.category !== categoryFilter) return false;
     if (severityFilter && log.severity !== severityFilter) return false;
     if (statusFilter && log.status !== statusFilter) return false;
     return true;
-  }), [categoryFilter, severityFilter, statusFilter]);
+  }), [categoryFilter, severityFilter, statusFilter, logs]);
 
   return (
     <RoleGuard requiredModule="system-logs">
