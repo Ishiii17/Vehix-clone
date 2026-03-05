@@ -15,7 +15,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Track whether the initial session check is done
   const initialized = useRef(false);
 
-  const loadUserProfile = useCallback(async (email: string): Promise<User | null> => {
+  const loadUserProfile = useCallback(async (email: string, authUserMeta?: { full_name?: string }): Promise<User | null> => {
     try {
       const { data: publicUser, error } = await supabase
         .from('users')
@@ -31,7 +31,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .eq('email', email)
         .single();
 
-      if (error) {
+      if (error && error.code !== 'PGRST116') {
+        // PGRST116 = "no rows returned" — we handle that below (OAuth auto-create)
         console.error('loadUserProfile error:', error.message);
         return null;
       }
@@ -49,6 +50,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
         setUser(fetchedUser);
         return fetchedUser;
+      }
+
+      // No public.users row — auto-create for OAuth users
+      if (authUserMeta) {
+        const nameParts = (authUserMeta.full_name ?? '').split(' ');
+        const firstName = nameParts[0] || '';
+        const lastName = nameParts.slice(1).join(' ') || '';
+
+        // Look up customer role & permission IDs
+        let roleId: string | null = null;
+        const { data: roles } = await supabase
+          .from('user_roles')
+          .select('role_id')
+          .eq('role_name', 'customer')
+          .limit(1);
+        if (roles && roles.length > 0) roleId = roles[0].role_id;
+
+        let permissionId: string | null = null;
+        const { data: perms } = await supabase
+          .from('permissions')
+          .select('permission_id')
+          .eq('permission_name', 'customer_access')
+          .limit(1);
+        if (perms && perms.length > 0) permissionId = perms[0].permission_id;
+
+        const { error: insertErr } = await supabase.from('users').insert([{
+          email,
+          first_name: firstName,
+          last_name: lastName,
+          role_id: roleId,
+          permission_id: permissionId,
+        }]);
+
+        if (!insertErr) {
+          // Reload the freshly created profile
+          return loadUserProfile(email);
+        }
+        console.error('Auto-create public user failed:', insertErr.message);
       }
 
       console.warn('loadUserProfile: no public user found for', email);
@@ -76,7 +115,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: authListener } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         if (session?.user?.email) {
-          await loadUserProfile(session.user.email);
+          const meta = session.user.user_metadata as { full_name?: string } | undefined;
+          await loadUserProfile(session.user.email, meta);
         } else {
           setUser(null);
         }
@@ -156,12 +196,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }]);
 
     if (insertError) {
-      // Clean up the orphaned auth user by deleting via an admin edge function.
-      // If no edge function is available, log the orphan for manual cleanup.
-      console.error('Failed to create public user profile:', insertError);
-      console.error(`ORPHANED AUTH USER: email=${email}, auth_id=${signUpData.user?.id}. Manual cleanup required if no delete-user edge function exists.`);
+      // Clean up the orphaned auth user so the email can be used to sign up again.
+      // Uses Supabase Edge Function `delete-user` which calls admin.auth.deleteUser().
+      if (signUpData.user?.id) {
+        try {
+          await supabase.functions.invoke('delete-user', {
+            body: { userId: signUpData.user.id },
+          });
+        } catch (cleanupErr) {
+          console.error('Failed to clean up orphaned auth user:', cleanupErr);
+          console.error(`ORPHANED AUTH USER: email=${email}, auth_id=${signUpData.user.id}. Manual cleanup required.`);
+        }
+      }
       throw new Error(
-        'Account creation failed. Please contact support if you cannot sign up again.'
+        'Account creation failed. Please try signing up again.'
       );
     }
     // Return here — caller should call login() or redirect to /login

@@ -80,10 +80,12 @@ export default function HomePage() {
 
 
   const handleNext = () => {
+    if (testimonials.length === 0) return;
     setCurrentTestimonial((prev) => (prev + 1) % testimonials.length);
   };
 
   const handlePrev = () => {
+    if (testimonials.length === 0) return;
     setCurrentTestimonial((prev) => (prev - 1 + testimonials.length) % testimonials.length);
   };
 

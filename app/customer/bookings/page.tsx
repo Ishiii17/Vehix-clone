@@ -2,51 +2,27 @@
 
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { FaClipboardList, FaUsers, FaCar, FaCog, FaGasPump, FaTimes, FaCheckCircle, FaCalendarAlt, FaClock, FaUpload, FaPlus } from 'react-icons/fa';
+import { useRouter } from 'next/navigation';
+import { FaClipboardList, FaUsers, FaCar, FaCog, FaGasPump, FaTimes, FaCheckCircle, FaCalendarAlt, FaClock, FaPlus, FaSpinner } from 'react-icons/fa';
+import { useCart } from '../../contexts/CartContext';
+import { useAuth } from '../../contexts/AuthContext';
+import { supabase } from '../../lib/supabase';
 
-type Car = {
-    id: string;
-    name: string;
-    year: number;
-    type: string;
-    seats: number;
-    transmission: string;
-    fuel: string;
-    dailyRate: number;
-    carWashFee: number;
-};
-
-interface VehicleBooking {
-    car: Car;
-    startDate: string;
-    endDate: string;
-    startTime: string;
-    endTime: string;
-    dropOffLocation: string;
-    deliveryOrPickup: string;
-    purposeOfTravel: string;
-}
-
-export default function CustomerBookingsPage() {
-    const [vehicleBookings, setVehicleBookings] = useState<VehicleBooking[]>([]);
-
-    // Details modal
-    const [detailsCar, setDetailsCar] = useState<Car | null>(null);
-
-    // Renter Info
-    const [fullName, setFullName] = useState('');
-    const [email, setEmail] = useState('');
-    const [phone, setPhone] = useState('');
-    const [facebookLink, setFacebookLink] = useState('');
+export default function CheckoutPage() {
+    const { items, removeCar, updateItem, clearCart } = useCart();
+    const { user } = useAuth();
+    const router = useRouter();
 
     // Voucher
     const [voucherCode, setVoucherCode] = useState('');
-    const [appliedVoucher, setAppliedVoucher] = useState('');
+    const [appliedVoucher, setAppliedVoucher] = useState<{ code: string; discount_type: string; discount_value: number } | null>(null);
+    const [voucherError, setVoucherError] = useState('');
 
-    // Success state
+    // Submit state
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const [showSuccess, setShowSuccess] = useState(false);
+    const [submitError, setSubmitError] = useState('');
 
-    // Calculate rental days for a specific booking
     const getRentalDays = (startDate: string, endDate: string) => {
         if (!startDate || !endDate) return 0;
         const start = new Date(startDate);
@@ -55,44 +31,79 @@ export default function CustomerBookingsPage() {
         return diff > 0 ? diff : 0;
     };
 
-    // Calculate costs
     const costBreakdown = useMemo(() => {
-        const items: { label: string; amount: number }[] = [];
+        let subtotal = 0;
+        const perCar: { name: string; days: number; rate: number; total: number }[] = [];
 
-        vehicleBookings.forEach((vb) => {
-            const days = getRentalDays(vb.startDate, vb.endDate);
-            const rate = vb.car.dailyRate * days;
-            items.push({
-                label: `${vb.car.name.split(' ').pop()} Rate per Day (₱${vb.car.dailyRate.toLocaleString()} x ${days} days)`,
-                amount: rate,
+        items.forEach((item) => {
+            const days = getRentalDays(item.startDate, item.endDate);
+            const total = item.car.rate_per_day * days;
+            perCar.push({
+                name: `${item.car.brand} ${item.car.model}`,
+                days,
+                rate: item.car.rate_per_day,
+                total,
             });
-            items.push({
-                label: 'Car Wash Fee',
-                amount: vb.car.carWashFee,
-            });
+            subtotal += total;
         });
 
-        const subtotal = items.reduce((acc, item) => acc + item.amount, 0);
-        const voucherDiscount = appliedVoucher ? Math.round(subtotal * 0.1) : 0;
-        const totalCost = subtotal - voucherDiscount;
-        const reservationFee = Math.round(totalCost * 0.5);
-        const balanceDue = totalCost - reservationFee;
-
-        return { items, voucherDiscount, totalCost, reservationFee, balanceDue };
-    }, [vehicleBookings, appliedVoucher]);
-
-    const removeVehicle = (carId: string) => {
-        setVehicleBookings(prev => prev.filter(vb => vb.car.id !== carId));
-    };
-
-    const updateBookingField = (index: number, field: keyof VehicleBooking, value: string) => {
-        setVehicleBookings(prev => prev.map((vb, i) => i === index ? { ...vb, [field]: value } : vb));
-    };
-
-    const applyVoucher = () => {
-        if (voucherCode.trim()) {
-            setAppliedVoucher(voucherCode.trim());
+        let discount = 0;
+        if (appliedVoucher) {
+            if (appliedVoucher.discount_type === 'percentage') {
+                discount = Math.round(subtotal * (appliedVoucher.discount_value / 100));
+            } else {
+                discount = appliedVoucher.discount_value;
+            }
         }
+        const totalCost = Math.max(subtotal - discount, 0);
+
+        return { perCar, subtotal, discount, totalCost };
+    }, [items, appliedVoucher]);
+
+    const applyVoucher = async () => {
+        setVoucherError('');
+        if (!voucherCode.trim()) return;
+
+        const { data, error } = await supabase
+            .from('vouchers')
+            .select('voucher_id, voucher_code, discount_type, discount_value, valid_from, valid_until, max_uses, times_used, status')
+            .eq('voucher_code', voucherCode.trim())
+            .single();
+
+        if (error || !data) {
+            setVoucherError('Invalid voucher code.');
+            setAppliedVoucher(null);
+            return;
+        }
+
+        if (data.status !== 'active') {
+            setVoucherError('This voucher is no longer active.');
+            setAppliedVoucher(null);
+            return;
+        }
+
+        const now = new Date().toISOString().split('T')[0];
+        if (data.valid_from && now < data.valid_from) {
+            setVoucherError('This voucher is not yet valid.');
+            setAppliedVoucher(null);
+            return;
+        }
+        if (data.valid_until && now > data.valid_until) {
+            setVoucherError('This voucher has expired.');
+            setAppliedVoucher(null);
+            return;
+        }
+        if (data.max_uses > 0 && data.times_used >= data.max_uses) {
+            setVoucherError('This voucher has reached its usage limit.');
+            setAppliedVoucher(null);
+            return;
+        }
+
+        setAppliedVoucher({
+            code: data.voucher_code,
+            discount_type: data.discount_type,
+            discount_value: data.discount_value,
+        });
     };
 
     const formatDate = (dateStr: string) => {
@@ -101,78 +112,124 @@ export default function CustomerBookingsPage() {
         return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     };
 
+    const canSubmit = items.length > 0 && items.every(item => item.startDate && item.endDate && item.pickupLocation) && !isSubmitting;
+
+    const handleSubmitBooking = async () => {
+        if (!user || !canSubmit) return;
+        setIsSubmitting(true);
+        setSubmitError('');
+
+        try {
+            const reservations = items.map(item => ({
+                car_id: item.car.car_id,
+                user_id: user.id,
+                rental_price: item.car.rate_per_day * getRentalDays(item.startDate, item.endDate),
+                status: 'pending',
+                start_date: item.startDate,
+                end_date: item.endDate,
+                pickup_location: item.pickupLocation,
+            }));
+
+            const { error } = await supabase.from('reservations').insert(reservations);
+
+            if (error) throw error;
+
+            clearCart();
+            setShowSuccess(true);
+        } catch (err) {
+            console.error('Booking error:', err);
+            setSubmitError('Failed to submit booking. Please try again.');
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    if (showSuccess) {
+        return (
+            <div className="flex items-center justify-center min-h-[60vh]">
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center max-w-md">
+                    <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <FaCheckCircle className="w-8 h-8 text-green-500" />
+                    </div>
+                    <h3 className="text-xl font-bold text-gray-900 mb-2">Booking Submitted!</h3>
+                    <p className="text-sm text-gray-500 mb-6">
+                        Your reservation request has been submitted successfully. We&apos;ll review your booking and notify you once it&apos;s confirmed.
+                    </p>
+                    <div className="flex gap-3 justify-center">
+                        <button
+                            onClick={() => router.push('/customer/my-bookings')}
+                            className="px-5 py-2.5 bg-gray-900 text-white text-sm font-semibold rounded-lg hover:bg-gray-800 transition-colors"
+                        >
+                            View My Reservations
+                        </button>
+                        <button
+                            onClick={() => router.push('/customer/browse-cars')}
+                            className="px-5 py-2.5 bg-white border border-gray-300 text-gray-700 text-sm font-semibold rounded-lg hover:bg-gray-50 transition-colors"
+                        >
+                            Browse More Cars
+                        </button>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="flex gap-6" style={{ alignItems: 'flex-start' }}>
             {/* Left - Main Booking Form */}
             <div className="flex-1 min-w-0 space-y-8">
 
-                {/* Booking Form Header + Browse Vehicle */}
+                {/* Header + Vehicle Cards */}
                 <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
                     <div className="flex items-center gap-3 mb-1">
                         <FaClipboardList className="w-6 h-6 text-red-800" />
-                        <h2 className="text-2xl font-bold text-gray-900">Booking Form</h2>
+                        <h2 className="text-2xl font-bold text-gray-900">Checkout</h2>
                     </div>
-                    <p className="text-sm text-gray-500 ml-9">Please submit your details below.</p>
+                    <p className="text-sm text-gray-500 ml-9">Review your selected vehicles and fill in booking details.</p>
 
-                    {/* Browse Vehicle - Shows selected cars + Add More box */}
-                    <h3 className="text-lg font-bold text-gray-900 mt-6 mb-4">Browse Vehicle</h3>
+                    <h3 className="text-lg font-bold text-gray-900 mt-6 mb-4">Selected Vehicles</h3>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                        {/* Selected car cards */}
-                        {vehicleBookings.map((vb) => (
-                            <div key={vb.car.id} className="rounded-xl border border-gray-200 overflow-hidden transition-all relative hover:shadow-md">
-                                {/* X button to remove */}
+                        {items.map((item) => (
+                            <div key={item.car.car_id} className="rounded-xl border border-gray-200 overflow-hidden transition-all relative hover:shadow-md">
                                 <button
-                                    onClick={() => removeVehicle(vb.car.id)}
+                                    onClick={() => removeCar(item.car.car_id)}
                                     className="absolute top-2 right-2 z-10 w-6 h-6 bg-white rounded-full shadow-md flex items-center justify-center text-gray-500 hover:text-red-600 hover:bg-red-50 transition-colors"
                                 >
                                     <FaTimes className="w-3 h-3" />
                                 </button>
 
-                                {/* Image Placeholder */}
                                 <div className="h-36 bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center">
                                     <svg className="w-16 h-16 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2" />
                                     </svg>
                                 </div>
 
-                                {/* Card Content */}
                                 <div className="p-3">
-                                    <h4 className="text-sm font-bold text-gray-900 mb-1.5">{vb.car.name} {vb.car.year}</h4>
+                                    <h4 className="text-sm font-bold text-gray-900 mb-1.5">{item.car.brand} {item.car.model} {item.car.year}</h4>
                                     <div className="grid grid-cols-2 gap-y-1 gap-x-2 mb-2 text-xs text-gray-700">
                                         <div className="flex items-center gap-1">
                                             <FaUsers className="w-2.5 h-2.5 text-red-700" />
-                                            <span>{vb.car.seats} seater</span>
+                                            <span>{item.car.capacity} seater</span>
                                         </div>
                                         <div className="flex items-center gap-1">
                                             <FaCar className="w-2.5 h-2.5 text-red-700" />
-                                            <span>{vb.car.type}</span>
+                                            <span>{item.car.type}</span>
                                         </div>
                                         <div className="flex items-center gap-1">
                                             <FaCog className="w-2.5 h-2.5 text-red-700" />
-                                            <span>{vb.car.transmission}</span>
+                                            <span>{item.car.transmission}</span>
                                         </div>
                                         <div className="flex items-center gap-1">
                                             <FaGasPump className="w-2.5 h-2.5 text-red-700" />
-                                            <span>{vb.car.fuel}</span>
+                                            <span>{item.car.fuel_type}</span>
                                         </div>
                                     </div>
-                                    <p className="text-xs mb-3">
+                                    <p className="text-xs">
                                         <FaClock className="inline w-2.5 h-2.5 text-red-700 mr-1" />
                                         <span className="text-gray-700">1 day </span>
-                                        <span className="font-bold text-gray-900">₱{vb.car.dailyRate.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
+                                        <span className="font-bold text-gray-900">₱{item.car.rate_per_day.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
                                     </p>
-                                    <div className="grid grid-cols-2 gap-2">
-                                        <button className="px-2 py-1.5 text-xs font-bold rounded-lg bg-blue-600 text-white">
-                                            Selected
-                                        </button>
-                                        <button
-                                            onClick={() => setDetailsCar(vb.car)}
-                                            className="px-2 py-1.5 bg-white border border-gray-300 text-gray-700 text-xs font-bold rounded-lg hover:bg-gray-50 transition-colors"
-                                        >
-                                            Details
-                                        </button>
-                                    </div>
                                 </div>
                             </div>
                         ))}
@@ -191,111 +248,106 @@ export default function CustomerBookingsPage() {
                     </div>
                 </div>
 
-                {/* Renter Information */}
-                <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
-                    <h3 className="text-lg font-bold text-gray-900 mb-6">Renter Information</h3>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                        <div>
-                            <label className="block text-sm font-semibold text-gray-700 mb-1.5">Driver&apos;s Full Name</label>
-                            <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none" />
-                        </div>
-                        <div>
-                            <label className="block text-sm font-semibold text-gray-700 mb-1.5">Email Address</label>
-                            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none" />
-                        </div>
-                        <div>
-                            <label className="block text-sm font-semibold text-gray-700 mb-1.5">Phone Number</label>
-                            <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none" />
-                        </div>
-                        <div>
-                            <label className="block text-sm font-semibold text-gray-700 mb-1.5">Facebook Link</label>
-                            <input type="text" value={facebookLink} onChange={(e) => setFacebookLink(e.target.value)} className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none" />
-                        </div>
-                    </div>
-
-                    {/* Required Documents */}
-                    <h4 className="text-xl font-bold text-red-700 mt-6 mb-3">Required Documents</h4>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        {['Government-issued ID', "Driver's License", 'Car Rental Agreement'].map((doc) => (
-                            <div key={doc} className="flex flex-col">
-                                <div className="h-10 flex items-end mb-1.5">
-                                    <p className="text-base font-bold text-gray-700">{doc}</p>
-                                    {doc === 'Car Rental Agreement' && (
-                                        <p className="text-base text-blue-600 underline cursor-pointer ml-2">View Contract</p>
-                                    )}
-                                </div>
-                                <div className="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center hover:border-red-400 transition-colors cursor-pointer flex-1 flex flex-col items-center justify-center">
-                                    <FaUpload className="w-8 h-8 text-gray-300 mb-2" />
-                                    <p className="text-base text-gray-500">Drop your files here or <span className="text-blue-600 font-semibold underline">browse</span></p>
-                                    <p className="text-base text-gray-400 mt-1">Maximum size: 50MB</p>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-
                 {/* Per-Vehicle Booking Details */}
-                {vehicleBookings.map((vb, index) => (
-                    <div key={vb.car.id} className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
-                        <h3 className="text-lg font-bold text-gray-900 mb-1">Booking Details — {vb.car.name} {vb.car.year}</h3>
-                        <p className="text-sm text-gray-500 mb-6">Vehicle {index + 1} of {vehicleBookings.length}</p>
+                {items.map((item, index) => (
+                    <div key={item.car.car_id} className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+                        <h3 className="text-lg font-bold text-gray-900 mb-1">Booking Details — {item.car.brand} {item.car.model} {item.car.year}</h3>
+                        <p className="text-sm text-gray-500 mb-6">Vehicle {index + 1} of {items.length}</p>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                             <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Start Date</label>
-                                <input type="date" value={vb.startDate} onChange={(e) => updateBookingField(index, 'startDate', e.target.value)} className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none" />
+                                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Start Date <span className="text-red-500">*</span></label>
+                                <input
+                                    type="date"
+                                    value={item.startDate}
+                                    onChange={(e) => updateItem(item.car.car_id, { startDate: e.target.value })}
+                                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none"
+                                />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Return Date</label>
-                                <input type="date" value={vb.endDate} onChange={(e) => updateBookingField(index, 'endDate', e.target.value)} className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none" />
+                                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Return Date <span className="text-red-500">*</span></label>
+                                <input
+                                    type="date"
+                                    value={item.endDate}
+                                    onChange={(e) => updateItem(item.car.car_id, { endDate: e.target.value })}
+                                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none"
+                                />
                             </div>
                             <div>
                                 <label className="block text-sm font-semibold text-gray-700 mb-1.5">Start Time</label>
-                                <input type="time" value={vb.startTime} onChange={(e) => updateBookingField(index, 'startTime', e.target.value)} className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none" />
+                                <input
+                                    type="time"
+                                    value={item.startTime}
+                                    onChange={(e) => updateItem(item.car.car_id, { startTime: e.target.value })}
+                                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none"
+                                />
                             </div>
                             <div>
                                 <label className="block text-sm font-semibold text-gray-700 mb-1.5">Return Time</label>
-                                <input type="time" value={vb.endTime} onChange={(e) => updateBookingField(index, 'endTime', e.target.value)} className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none" />
+                                <input
+                                    type="time"
+                                    value={item.endTime}
+                                    onChange={(e) => updateItem(item.car.car_id, { endTime: e.target.value })}
+                                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none"
+                                />
                             </div>
-                            <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Drop-off Location</label>
-                                <input type="text" value={vb.dropOffLocation} onChange={(e) => updateBookingField(index, 'dropOffLocation', e.target.value)} className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none" />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Delivery or Pickup</label>
-                                <select value={vb.deliveryOrPickup} onChange={(e) => updateBookingField(index, 'deliveryOrPickup', e.target.value)} className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none appearance-none">
-                                    <option>Delivery</option>
-                                    <option>Pickup</option>
-                                </select>
+                            <div className="md:col-span-2">
+                                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Pick-Up Location <span className="text-red-500">*</span></label>
+                                <input
+                                    type="text"
+                                    value={item.pickupLocation}
+                                    onChange={(e) => updateItem(item.car.car_id, { pickupLocation: e.target.value })}
+                                    placeholder="Enter pick-up location"
+                                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none"
+                                />
                             </div>
                         </div>
 
                         <div className="mt-5">
                             <label className="block text-sm font-semibold text-gray-700 mb-1.5">Purpose of Travel</label>
-                            <textarea value={vb.purposeOfTravel} onChange={(e) => updateBookingField(index, 'purposeOfTravel', e.target.value)} rows={3} className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none resize-none" />
+                            <textarea
+                                value={item.purpose}
+                                onChange={(e) => updateItem(item.car.car_id, { purpose: e.target.value })}
+                                placeholder="e.g. Vacation trip, Business trip..."
+                                rows={3}
+                                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none resize-none"
+                            />
                         </div>
                     </div>
                 ))}
+
+                {items.length === 0 && (
+                    <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-12 text-center">
+                        <FaCar className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+                        <h3 className="text-xl font-semibold text-gray-500 mb-2">Your cart is empty</h3>
+                        <p className="text-gray-400 mb-6">Browse available cars and add them to your cart to get started.</p>
+                        <Link
+                            href="/customer/browse-cars"
+                            className="inline-block px-6 py-2.5 bg-red-800 text-white text-sm font-bold rounded-lg hover:bg-red-900 transition-colors"
+                        >
+                            Browse Cars
+                        </Link>
+                    </div>
+                )}
             </div>
 
             {/* Right - Booking Summary Sidebar */}
-            <div className="w-96 shrink-0 sticky top-0">
-                <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
-                    <h3 className="text-xl font-bold text-gray-900 mb-5">Booking Summary</h3>
+            {items.length > 0 && (
+                <div className="w-96 shrink-0 sticky top-0">
+                    <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+                        <h3 className="text-xl font-bold text-gray-900 mb-5">Booking Summary</h3>
 
-                    {/* Selected Vehicles */}
-                    {vehicleBookings.length > 0 ? (
+                        {/* Selected Vehicles */}
                         <div className="mb-5 pb-5" style={{ borderBottom: '2px solid #374151' }}>
-                            <p className="text-base font-bold text-gray-800 mb-3">Vehicle ({vehicleBookings.length})</p>
-                            {vehicleBookings.map((vb, index) => {
-                                const days = getRentalDays(vb.startDate, vb.endDate);
+                            <p className="text-base font-bold text-gray-800 mb-3">Vehicle ({items.length})</p>
+                            {items.map((item, index) => {
+                                const days = getRentalDays(item.startDate, item.endDate);
                                 return (
-                                    <div key={vb.car.id} className="mb-4">
-                                        <p className="text-base font-semibold text-gray-900">{index + 1}. {vb.car.name}</p>
+                                    <div key={item.car.car_id} className="mb-4">
+                                        <p className="text-base font-semibold text-gray-900">{index + 1}. {item.car.brand} {item.car.model}</p>
                                         <div className="flex items-center gap-1.5 text-sm text-gray-600 mt-1">
                                             <FaCalendarAlt className="w-3 h-3 text-red-700" />
-                                            <span>Rental Period: {formatDate(vb.startDate)} - {formatDate(vb.endDate)}</span>
+                                            <span>Rental Period: {formatDate(item.startDate)} - {formatDate(item.endDate)}</span>
                                         </div>
                                         <div className="flex items-center gap-1.5 text-sm text-gray-600 mt-0.5">
                                             <FaClock className="w-3 h-3 text-gray-500" />
@@ -305,169 +357,78 @@ export default function CustomerBookingsPage() {
                                 );
                             })}
                         </div>
-                    ) : (
-                        <p className="text-base text-gray-400 mb-5">No vehicles selected</p>
-                    )}
 
-                    {/* Voucher */}
-                    <div className="flex gap-2 mb-5 pb-5" style={{ borderBottom: '2px solid #374151' }}>
-                        <input
-                            type="text"
-                            value={voucherCode}
-                            onChange={(e) => setVoucherCode(e.target.value)}
-                            placeholder="Enter voucher code"
-                            className="flex-1 px-3 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none"
-                        />
-                        <button
-                            onClick={applyVoucher}
-                            className="px-5 py-2.5 bg-red-800 text-white text-sm font-bold rounded-lg hover:bg-red-900 transition-colors"
-                        >
-                            Apply
-                        </button>
-                    </div>
+                        {/* Voucher */}
+                        <div className="mb-5 pb-5" style={{ borderBottom: '2px solid #374151' }}>
+                            <div className="flex gap-2">
+                                <input
+                                    type="text"
+                                    value={voucherCode}
+                                    onChange={(e) => setVoucherCode(e.target.value)}
+                                    placeholder="Enter voucher code"
+                                    className="flex-1 px-3 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none"
+                                />
+                                <button
+                                    onClick={applyVoucher}
+                                    className="px-5 py-2.5 bg-red-800 text-white text-sm font-bold rounded-lg hover:bg-red-900 transition-colors"
+                                >
+                                    Apply
+                                </button>
+                            </div>
+                            {voucherError && <p className="text-xs text-red-600 mt-1">{voucherError}</p>}
+                            {appliedVoucher && (
+                                <p className="text-xs text-green-600 mt-1 font-semibold">
+                                    Voucher &quot;{appliedVoucher.code}&quot; applied! {appliedVoucher.discount_type === 'percentage' ? `${appliedVoucher.discount_value}% off` : `₱${appliedVoucher.discount_value} off`}
+                                </p>
+                            )}
+                        </div>
 
-                    {/* Cost Breakdown */}
-                    {vehicleBookings.length > 0 && (
+                        {/* Cost Breakdown */}
                         <div className="space-y-3">
-                            {costBreakdown.items.map((item, i) => (
+                            {costBreakdown.perCar.map((item, i) => (
                                 <div key={i} className="flex justify-between items-start">
-                                    <span className="text-sm text-gray-700">{item.label}:</span>
-                                    <span className="font-semibold text-gray-900 text-sm whitespace-nowrap ml-2">₱{item.amount.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
+                                    <span className="text-sm text-gray-700">{item.name} (₱{item.rate.toLocaleString()} x {item.days} day{item.days !== 1 ? 's' : ''}):</span>
+                                    <span className="font-semibold text-gray-900 text-sm whitespace-nowrap ml-2">₱{item.total.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
                                 </div>
                             ))}
 
-                            {appliedVoucher && (
+                            {appliedVoucher && costBreakdown.discount > 0 && (
                                 <div className="flex justify-between items-start text-green-700">
                                     <span className="text-sm">Voucher Discount:</span>
-                                    <span className="font-semibold text-sm whitespace-nowrap ml-2">- ₱{costBreakdown.voucherDiscount.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
+                                    <span className="font-semibold text-sm whitespace-nowrap ml-2">- ₱{costBreakdown.discount.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
                                 </div>
                             )}
 
                             <div className="flex justify-between items-center pt-4 mt-3" style={{ borderTop: '2px solid #374151' }}>
                                 <span className="text-base font-bold text-gray-900">Total Cost:</span>
-                                <span className="text-base font-bold text-gray-900">₱{costBreakdown.totalCost.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
-                            </div>
-
-                            <div className="flex justify-between items-start">
-                                <span className="text-sm text-gray-700">Reservation Fee (50%):</span>
-                                <span className="font-semibold text-sm text-gray-900 whitespace-nowrap ml-2">- ₱{costBreakdown.reservationFee.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
-                            </div>
-
-                            <div className="flex justify-between items-center pt-4 mt-3" style={{ borderTop: '2px solid #374151' }}>
-                                <span className="text-base font-bold text-gray-900">Balance Due on Pickup:</span>
-                                <span className="text-base font-bold text-gray-900">₱{costBreakdown.balanceDue.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
+                                <span className="text-base font-bold text-red-700">₱{costBreakdown.totalCost.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
                             </div>
                         </div>
-                    )}
 
-                    {/* Note */}
-                    <div className="mt-5 p-4 bg-gray-50 rounded-lg border border-gray-200">
-                        <p className="text-sm font-bold text-gray-800 mb-1">Note:</p>
-                        <p className="text-sm text-gray-700">You only need to pay the reservation fee to secure the vehicle for your selected dates. The remaining balance will be collected on-site upon pickup.</p>
-                        <p className="text-sm font-bold text-gray-800 mt-2">Please note that the reservation fee is non-refundable.</p>
-                    </div>
+                        {/* Note */}
+                        <div className="mt-5 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                            <p className="text-sm font-bold text-gray-800 mb-1">Note:</p>
+                            <p className="text-sm text-gray-700">Your booking will be reviewed by the admin. You will receive a notification once it&apos;s confirmed.</p>
+                        </div>
 
-                    {/* Payment Method Placeholders */}
-                    <div className="mt-5">
-                        <div className="flex gap-2 justify-center">
-                            <div className="px-5 py-2.5 bg-red-700 text-white text-sm font-bold rounded-lg flex items-center gap-1.5 cursor-pointer hover:bg-red-800 transition-colors">
-                                <span>Pay with</span>
-                                <span className="bg-white/20 rounded px-1.5 py-0.5 text-xs">BPI</span>
+                        {/* Error */}
+                        {submitError && (
+                            <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+                                {submitError}
                             </div>
-                            <div className="px-5 py-2.5 bg-blue-600 text-white text-sm font-bold rounded-lg flex items-center gap-1.5 cursor-pointer hover:bg-blue-700 transition-colors">
-                                <span>Pay with</span>
-                                <span className="bg-white/20 rounded px-1.5 py-0.5 text-xs">GCash</span>
-                            </div>
-                            <div className="px-5 py-2.5 bg-yellow-500 text-white text-sm font-bold rounded-lg flex items-center gap-1.5 cursor-pointer hover:bg-yellow-600 transition-colors">
-                                <span>Pay with</span>
-                                <span className="bg-white/20 rounded px-1.5 py-0.5 text-xs">EW</span>
-                            </div>
-                        </div>
-                    </div>
+                        )}
 
-                    {/* Upload Proof of Payment */}
-                    <div className="mt-5">
-                        <p className="text-sm font-semibold text-gray-700 text-center mb-2">Upload Proof of Payment</p>
-                        <div className="border-2 border-dashed border-gray-300 rounded-xl p-5 text-center hover:border-red-400 transition-colors cursor-pointer">
-                            <FaUpload className="w-5 h-5 text-gray-300 mx-auto mb-2" />
-                            <p className="text-sm text-gray-500">Drop your files here or <span className="text-blue-600 font-semibold underline">browse</span></p>
-                            <p className="text-xs text-gray-400 mt-1">Maximum size: 50MB</p>
-                        </div>
-                    </div>
-
-                    {/* Book Now Button */}
-                    <button
-                        onClick={() => setShowSuccess(true)}
-                        className="w-full mt-5 px-4 py-3.5 bg-red-800 text-white text-base font-bold rounded-xl hover:bg-red-900 transition-colors"
-                    >
-                        Book Now
-                    </button>
-                </div>
-            </div>
-
-            {/* Details Modal */}
-            {detailsCar && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center">
-                    <div className="absolute inset-0 bg-black/40" onClick={() => setDetailsCar(null)}></div>
-                    <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto animate-[fadeInScale_0.3s_ease-out]">
-                        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-                            <h2 className="text-xl font-bold text-gray-900">Vehicle Details</h2>
-                            <button onClick={() => setDetailsCar(null)} className="p-1 text-gray-400 hover:text-gray-600 transition-colors">
-                                <FaTimes className="w-5 h-5" />
-                            </button>
-                        </div>
-                        <div className="h-52 bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center">
-                            <svg className="w-24 h-24 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2" />
-                            </svg>
-                        </div>
-                        <div className="px-6 py-5 space-y-5">
-                            <div className="flex justify-between items-start">
-                                <h3 className="text-2xl font-bold text-gray-900">{detailsCar.name} {detailsCar.year}</h3>
-                                <div className="text-right">
-                                    <div className="text-xl font-bold text-red-700">₱{detailsCar.dailyRate.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</div>
-                                    <div className="text-xs text-gray-500">per day</div>
-                                </div>
-                            </div>
-                            <div>
-                                <h3 className="text-sm font-bold text-gray-900 mb-2">Vehicle Information</h3>
-                                <div className="border-t border-gray-200">
-                                    {[
-                                        ['Type', detailsCar.type],
-                                        ['Seating Capacity', `${detailsCar.seats} seater`],
-                                        ['Transmission', detailsCar.transmission],
-                                        ['Fuel Type', detailsCar.fuel],
-                                    ].map(([label, value]) => (
-                                        <div key={label} className="flex justify-between py-2 border-b border-gray-100">
-                                            <span className="text-sm text-gray-600">{label}</span>
-                                            <span className="text-sm font-medium text-gray-900">{value}</span>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        </div>
-                        <div className="flex justify-center gap-3 px-6 py-4 border-t border-gray-200">
-                            <button onClick={() => setDetailsCar(null)} className="px-6 py-2 bg-white border border-gray-300 text-gray-700 text-sm font-bold rounded-lg hover:bg-gray-50 transition-colors">Close</button>
-                            <button onClick={() => { removeVehicle(detailsCar.id); setDetailsCar(null); }} className="px-6 py-2 bg-red-500 text-white text-sm font-bold rounded-lg hover:bg-red-600 transition-colors">
-                                Remove Vehicle
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Success Modal */}
-            {showSuccess && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center">
-                    <div className="absolute inset-0 bg-black/30" onClick={() => setShowSuccess(false)}></div>
-                    <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 p-8 text-center animate-[fadeInScale_0.3s_ease-out]">
-                        <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                            <FaCheckCircle className="w-8 h-8 text-green-500" />
-                        </div>
-                        <h3 className="text-lg font-bold text-gray-900 mb-1">Booking Submitted</h3>
-                        <p className="text-sm text-gray-500 mb-5">Your booking request has been submitted successfully. We will review your details and get back to you shortly.</p>
-                        <button onClick={() => setShowSuccess(false)} className="px-6 py-2.5 bg-gray-900 text-white text-sm font-semibold rounded-lg hover:bg-gray-800 transition-colors">
-                            Done
+                        {/* Submit Button */}
+                        <button
+                            onClick={handleSubmitBooking}
+                            disabled={!canSubmit}
+                            className={`w-full mt-5 px-4 py-3.5 text-white text-base font-bold rounded-xl transition-colors flex items-center justify-center gap-2 ${canSubmit
+                                ? 'bg-red-800 hover:bg-red-900'
+                                : 'bg-gray-300 cursor-not-allowed'
+                                }`}
+                        >
+                            {isSubmitting && <FaSpinner className="w-4 h-4 animate-spin" />}
+                            {isSubmitting ? 'Submitting...' : 'Submit Booking'}
                         </button>
                     </div>
                 </div>

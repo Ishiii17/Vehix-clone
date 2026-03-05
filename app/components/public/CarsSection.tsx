@@ -15,13 +15,13 @@ export default function CarsSection() {
         async function fetchCars() {
             const { data, error } = await supabase
                 .from('car')
-                .select('car_id, brand, model, capacity, transmission, fuel_type, rate_per_day')
+                .select('car_id, brand, model, type, capacity, transmission, fuel_type, rate_per_day')
                 .eq('status', 'available');
             if (!error && data) {
                 setCarsData(data.map((c: Record<string, unknown>) => ({
                     id: String(c.car_id ?? ''),
                     name: `${c.brand ?? ''} ${c.model ?? ''}`.trim(),
-                    type: '',
+                    type: String(c.type ?? ''),
                     seats: Number(c.capacity ?? 0),
                     transmission: String(c.transmission ?? ''),
                     fuel: String(c.fuel_type ?? ''),
