@@ -4,19 +4,17 @@ import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { FaClipboardList, FaUsers, FaCar, FaCog, FaGasPump, FaTimes, FaCheckCircle, FaCalendarAlt, FaClock, FaUpload, FaPlus } from 'react-icons/fa';
 
-// Car data for browsing
-const CARS = [
-    { id: 1, name: 'Toyota Avanza', year: 2025, type: 'MPV', seats: 7, transmission: 'Automatic', fuel: 'Gasoline', dailyRate: 2500, carWashFee: 350 },
-    { id: 2, name: 'Toyota Vios', year: 2025, type: 'Sedan', seats: 5, transmission: 'Automatic', fuel: 'Gasoline', dailyRate: 1500, carWashFee: 270 },
-    { id: 3, name: 'Toyota Vios', year: 2025, type: 'Sedan', seats: 5, transmission: 'Automatic', fuel: 'Gasoline', dailyRate: 1500, carWashFee: 270 },
-    { id: 4, name: 'Toyota Wigo', year: 2018, type: 'Hatchback', seats: 5, transmission: 'Manual', fuel: 'Gasoline', dailyRate: 1200, carWashFee: 200 },
-    { id: 5, name: 'Toyota Wigo', year: 2025, type: 'Hatchback', seats: 5, transmission: 'Automatic', fuel: 'Gasoline', dailyRate: 1200, carWashFee: 200 },
-    { id: 6, name: 'Mitsubishi Mirage', year: 2022, type: 'Hatchback', seats: 5, transmission: 'Automatic', fuel: 'Gasoline', dailyRate: 1500, carWashFee: 270 },
-    { id: 7, name: 'Toyota Wigo', year: 2025, type: 'Hatchback', seats: 5, transmission: 'Automatic', fuel: 'Gasoline', dailyRate: 1200, carWashFee: 200 },
-    { id: 8, name: 'Toyota Wigo', year: 2018, type: 'Hatchback', seats: 5, transmission: 'Manual', fuel: 'Gasoline', dailyRate: 1000, carWashFee: 200 },
-];
-
-type Car = typeof CARS[number];
+type Car = {
+    id: string;
+    name: string;
+    year: number;
+    type: string;
+    seats: number;
+    transmission: string;
+    fuel: string;
+    dailyRate: number;
+    carWashFee: number;
+};
 
 interface VehicleBooking {
     car: Car;
@@ -30,21 +28,16 @@ interface VehicleBooking {
 }
 
 export default function CustomerBookingsPage() {
-    // Pre-selected vehicles with individual booking details
-    const [vehicleBookings, setVehicleBookings] = useState<VehicleBooking[]>([
-        { car: CARS[0], startDate: '2025-08-20', endDate: '2025-08-24', startTime: '12:30', endTime: '12:30', dropOffLocation: 'Ayala Cebu Center', deliveryOrPickup: 'Delivery', purposeOfTravel: 'Cebu exploration' },
-        { car: CARS[1], startDate: '2025-08-26', endDate: '2025-08-29', startTime: '09:00', endTime: '17:00', dropOffLocation: 'SM City Cebu', deliveryOrPickup: 'Pickup', purposeOfTravel: 'Business trip' },
-        { car: CARS[2], startDate: '2025-08-20', endDate: '2025-08-24', startTime: '12:30', endTime: '12:30', dropOffLocation: 'IT Park Cebu', deliveryOrPickup: 'Delivery', purposeOfTravel: 'Weekend getaway' },
-    ]);
+    const [vehicleBookings, setVehicleBookings] = useState<VehicleBooking[]>([]);
 
     // Details modal
     const [detailsCar, setDetailsCar] = useState<Car | null>(null);
 
     // Renter Info
-    const [fullName, setFullName] = useState('Juan Dela Cruz');
-    const [email, setEmail] = useState('delaCruz@gmail.com');
-    const [phone, setPhone] = useState('09123456789');
-    const [facebookLink, setFacebookLink] = useState('facebook.link');
+    const [fullName, setFullName] = useState('');
+    const [email, setEmail] = useState('');
+    const [phone, setPhone] = useState('');
+    const [facebookLink, setFacebookLink] = useState('');
 
     // Voucher
     const [voucherCode, setVoucherCode] = useState('');
@@ -88,7 +81,7 @@ export default function CustomerBookingsPage() {
         return { items, voucherDiscount, totalCost, reservationFee, balanceDue };
     }, [vehicleBookings, appliedVoucher]);
 
-    const removeVehicle = (carId: number) => {
+    const removeVehicle = (carId: string) => {
         setVehicleBookings(prev => prev.filter(vb => vb.car.id !== carId));
     };
 

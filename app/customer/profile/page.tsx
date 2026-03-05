@@ -5,17 +5,21 @@ import { FaUser, FaEnvelope, FaPhone, FaMapMarkerAlt, FaCalendar, FaEdit, FaCar,
 import { supabase } from '../../lib/supabase';
 import { useAuthState } from '../../contexts/AuthContext';
 
-const AVAILABLE_VOUCHERS = [
-    { code: 'NEWUSER50', discount: '₱500', description: 'New user discount', validUntil: '2024-12-31', used: false },
-    { code: 'SUMMER2024', discount: '20%', description: 'Summer promotion', validUntil: '2024-08-31', used: false },
-    { code: 'WEEKEND10', discount: '10%', description: 'Weekend special', validUntil: '2024-06-30', used: false },
-];
+type VoucherItem = {
+    code: string;
+    discount: string;
+    description: string;
+    validUntil: string;
+    used: boolean;
+};
 
-const INSPECTION_HISTORY = [
-    { date: '2024-02-05', vehicle: 'Toyota Vios 2023', bookingId: 'BK-2024-001', status: 'passed', notes: 'No damages, vehicle in excellent condition' },
-    { date: '2023-12-27', vehicle: 'Toyota Fortuner', bookingId: 'BK-2023-045', status: 'passed', notes: 'Minor scratch on rear bumper, documented' },
-    { date: '2023-11-08', vehicle: 'Mitsubishi Xpander', bookingId: 'BK-2023-032', status: 'passed', notes: 'Vehicle returned in good condition' },
-];
+type InspectionHistoryItem = {
+    date: string;
+    vehicle: string;
+    bookingId: string;
+    status: string;
+    notes: string;
+};
 
 
 // ─── Status Styles ───────────────────────────────────────────
@@ -107,6 +111,8 @@ export default function CustomerProfilePage() {
     const [profileData, setProfileData] = useState({ name: '', email: '', phone: '', address: '', memberSince: '', avatar: null as null });
     const [bookingHistory, setBookingHistory] = useState<BookingHistoryItem[]>([]);
     const [documents, setDocuments] = useState<DocumentItem[]>([]);
+    const [availableVouchers, setAvailableVouchers] = useState<VoucherItem[]>([]);
+    const [inspectionHistory, setInspectionHistory] = useState<InspectionHistoryItem[]>([]);
 
     // Form state — declared before useEffect so setFormData is accessible inside it
     const [formData, setFormData] = useState({
@@ -122,7 +128,7 @@ export default function CustomerProfilePage() {
         if (!user?.id) return;
         type UserRow = { phone_number: string | null; created_at: string | null };
         type CarJoin = { brand: string; model: string; plate_number: string };
-        type ResRow = { reservation_id: string; reference_code: string | null; rental_price: number | null; status: string | null; start_date: string | null; end_date: string | null; pickup_location: string | null; car: CarJoin | CarJoin[] | null };
+        type ResRow = { reservation_id: string; car_id: string | null; reference_code: string | null; rental_price: number | null; status: string | null; start_date: string | null; end_date: string | null; pickup_location: string | null; car: CarJoin | CarJoin[] | null };
         type DocRow = { document_id: string; document_type: string | null; status: string | null; uploaded_at: string | null };
 
         async function fetchProfile() {
@@ -148,9 +154,16 @@ export default function CustomerProfilePage() {
 
             const { data: reservations } = await supabase
                 .from('reservations')
-                .select('reservation_id, reference_code, rental_price, status, start_date, end_date, pickup_location, car(brand, model, plate_number)')
+                .select('reservation_id, car_id, reference_code, rental_price, status, start_date, end_date, pickup_location, car(brand, model, plate_number)')
                 .eq('user_id', user!.id)
                 .order('created_at', { ascending: false });
+
+            // Build car_id → reference_code map for inspection lookup
+            const carIdToRef = new Map<string, string>();
+            (reservations ?? []).forEach((r) => {
+                const res = r as ResRow;
+                if (res.car_id) carIdToRef.set(res.car_id, res.reference_code ?? res.reservation_id);
+            });
 
             setBookingHistory((reservations ?? []).map((r) => {
                 const res = r as ResRow;
@@ -167,6 +180,48 @@ export default function CustomerProfilePage() {
                     returnLocation: '',
                 };
             }));
+
+            // Fetch vouchers assigned to this user
+            const { data: voucherData } = await supabase
+                .from('vouchers')
+                .select('voucher_id, discount_type, discount_value, valid_until, times_used, max_uses, status')
+                .eq('user_id', user!.id);
+
+            setAvailableVouchers((voucherData ?? []).map((v: Record<string, unknown>) => {
+                const discountType = String(v.discount_type ?? '');
+                const discountValue = Number(v.discount_value ?? 0);
+                const isUsed = String(v.status ?? '') === 'used' || Number(v.times_used ?? 0) >= Number(v.max_uses ?? 1);
+                return {
+                    code: String(v.voucher_id ?? '').slice(-8).toUpperCase(),
+                    discount: discountType === 'percentage' ? `${discountValue}%` : `₱${discountValue.toLocaleString()}`,
+                    description: discountType === 'percentage' ? `${discountValue}% off your rental` : `₱${discountValue.toLocaleString()} discount`,
+                    validUntil: String(v.valid_until ?? ''),
+                    used: isUsed,
+                };
+            }));
+
+            // Fetch inspections for cars the user has rented
+            const carIds = Array.from(carIdToRef.keys());
+            if (carIds.length > 0) {
+                type InspRow = { status: string | null; comments: string | null; car_id: string | null; car: { brand: string | null; model: string | null } | { brand: string | null; model: string | null }[] | null };
+                const { data: inspData } = await supabase
+                    .from('inspection')
+                    .select('status, comments, car_id, car(brand, model)')
+                    .in('car_id', carIds);
+
+                setInspectionHistory((inspData ?? []).map((i: Record<string, unknown>) => {
+                    const insp = i as InspRow;
+                    const car = Array.isArray(insp.car) ? insp.car[0] : insp.car;
+                    const carId = String(insp.car_id ?? '');
+                    return {
+                        date: '',
+                        vehicle: car ? `${car.brand ?? ''} ${car.model ?? ''}`.trim() : '',
+                        bookingId: carIdToRef.get(carId) ?? '',
+                        status: String(insp.status ?? 'pending').toLowerCase(),
+                        notes: String(insp.comments ?? ''),
+                    };
+                }));
+            }
 
             const { data: docs } = await supabase
                 .from('documents')
@@ -591,13 +646,13 @@ export default function CustomerProfilePage() {
                                 </div>
                                 <div>
                                     <h2 className="text-xl font-bold text-gray-900">Available Vouchers</h2>
-                                    <p className="text-xs text-gray-500 mt-0.5">{AVAILABLE_VOUCHERS.length} vouchers ready to use</p>
+                                    <p className="text-xs text-gray-500 mt-0.5">{availableVouchers.length} vouchers ready to use</p>
                                 </div>
                             </div>
                         </div>
                         <div className="p-6 space-y-4">
-                            {AVAILABLE_VOUCHERS.length > 0 ? (
-                                AVAILABLE_VOUCHERS.map((voucher, idx) => (
+                            {availableVouchers.length > 0 ? (
+                                availableVouchers.map((voucher, idx) => (
                                     <div key={idx} className="border border-gray-200 rounded-2xl p-4 hover:border-primary/50 hover:bg-primary/5 transition-all">
                                         <div className="flex items-start justify-between mb-2">
                                             <div className="flex-1">
@@ -645,8 +700,8 @@ export default function CustomerProfilePage() {
                             </div>
                         </div>
                         <div className="p-6 space-y-4 max-h-[500px] overflow-y-auto">
-                            {INSPECTION_HISTORY.length > 0 ? (
-                                INSPECTION_HISTORY.map((inspection, idx) => (
+                            {inspectionHistory.length > 0 ? (
+                                inspectionHistory.map((inspection, idx) => (
                                     <div key={idx} className="border border-gray-200 rounded-2xl p-4 hover:border-purple/50 hover:bg-purple-50/30 transition-all">
                                         <div className="flex items-start justify-between mb-2">
                                             <div className="flex-1">

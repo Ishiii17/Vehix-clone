@@ -29,92 +29,6 @@ const VEHICLES: {
 
 
 
-const INSPECTIONS = [
-    {
-        id: 'INSP-001',
-        vehicleId: 'V001',
-        vehicleName: 'Toyota Vios',
-        licensePlate: 'ABC 1234',
-        inspectionDate: 'August 01, 2025',
-        inspectedBy: 'Kenneth Cantillas',
-        status: 'Passed',
-        damages: 'None',
-        condition: 'Good',
-        comments: 'Vehicle is generally in good condition',
-    },
-    {
-        id: 'INSP-002',
-        vehicleId: 'V002',
-        vehicleName: 'Toyota Vios',
-        licensePlate: 'ABC 1234',
-        inspectionDate: '',
-        inspectedBy: '',
-        status: 'Pending',
-        damages: 'None',
-        condition: 'Good',
-        comments: 'Vehicle is generally in good condition',
-    },
-];
-
-
-const MAINTENANCE_RECORDS = [
-    {
-        id: 'MAINT-004',
-        vehicleId: 'V004',
-        vehicleName: 'Toyota Vios',
-        licensePlate: 'ABC 1234',
-        type: 'Oil Change',
-        status: 'Scheduled',
-        description: 'Regular oil change and filter replacement',
-        scheduledDate: '08/20/2025',
-        datePerformed: 'Not performed',
-        cost: '₱ 0.00',
-        performedBy: 'Not Assigned',
-        createdDate: '2024-01-10',
-    },
-    {
-        id: 'MAINT-003',
-        vehicleId: 'V001',
-        vehicleName: 'Toyota Vios',
-        licensePlate: 'ABC 1234',
-        type: 'Oil Change',
-        status: 'Completed',
-        description: 'Regular oil change and filter replacement',
-        scheduledDate: '01/10/2025',
-        datePerformed: '01/10/2025',
-        cost: '₱ 4,000',
-        performedBy: 'AutoCare Center',
-        createdDate: '2024-01-05',
-    },
-    {
-        id: 'MAINT-002',
-        vehicleId: 'V001',
-        vehicleName: 'Toyota Vios',
-        licensePlate: 'ABC 1234',
-        type: 'Oil Change',
-        status: 'Overdue',
-        description: 'Regular oil change and filter replacement',
-        scheduledDate: '01/10/2025',
-        datePerformed: 'Not performed',
-        cost: '₱ 0.00',
-        performedBy: 'Not Assigned',
-        createdDate: '2024-01-01',
-    },
-    {
-        id: 'MAINT-001',
-        vehicleId: 'V001',
-        vehicleName: 'Toyota Vios',
-        licensePlate: 'ABC 1234',
-        type: 'Oil Change',
-        status: 'Completed',
-        description: 'Regular oil change and filter replacement',
-        scheduledDate: '01/10/2025',
-        datePerformed: '01/10/2025',
-        cost: '₱ 4,000',
-        performedBy: 'AutoCare Center',
-        createdDate: '2023-12-15',
-    },
-];
 
 
 const VEHICLE_STATUS_STYLES: Record<string, string> = {
@@ -132,8 +46,34 @@ const VEHICLE_ACTION_STYLES: Record<string, string> = {
 
 
 type VehicleData = typeof VEHICLES[number];
-type MaintenanceRecord = typeof MAINTENANCE_RECORDS[number];
-type InspectionRecord = typeof INSPECTIONS[number];
+
+type InspectionRecord = {
+    id: string;
+    vehicleId: string;
+    vehicleName: string;
+    licensePlate: string;
+    inspectionDate: string;
+    inspectedBy: string;
+    status: string;
+    damages: string;
+    condition: string;
+    comments: string;
+};
+
+type MaintenanceRecord = {
+    id: string;
+    vehicleId: string;
+    vehicleName: string;
+    licensePlate: string;
+    type: string;
+    status: string;
+    description: string;
+    scheduledDate: string;
+    datePerformed: string;
+    cost: string;
+    performedBy: string;
+    createdDate: string;
+};
 
 // ─── Modal State Reducer ────────────────────────────────────────────────────
 
@@ -244,29 +184,36 @@ export default function FleetPage() {
 
     const [vehicles, setVehicles] = useState<typeof VEHICLES>([]);
     const [fleetStats, setFleetStats] = useState({ totalVehicles: 0, available: 0, unavailable: 0, maintenance: 0 });
+    const [inspections, setInspections] = useState<InspectionRecord[]>([]);
+    const [maintenanceRecords, setMaintenanceRecords] = useState<MaintenanceRecord[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
         async function fetchFleet() {
             setIsLoading(true);
-            const { data, error } = await supabase
-                .from('car')
-                .select('car_id, brand, model, year, plate_number, capacity, transmission, fuel_type, rate_per_day, status, current_mileage');
-            if (error) {
-                console.error('fetchFleet error:', error.message);
-            } else if (data) {
-                const mapped = data.map((c: any, i: number) => ({
+            const today = new Date().toISOString().split('T')[0];
+
+            const [carRes, inspRes, maintRes] = await Promise.all([
+                supabase.from('car').select('car_id, brand, model, year, plate_number, capacity, transmission, fuel_type, rate_per_day, status, current_mileage'),
+                supabase.from('inspection').select('inspection_id, car_id, inspected_by, status, damages, comments, car(brand, model, plate_number)').order('inspection_id', { ascending: false }),
+                supabase.from('maintenance').select('maintenance_id, car_id, service_type, description, cost, performed_by, schedule_date, date_performed, created_at, car(brand, model, plate_number)').order('created_at', { ascending: false }),
+            ]);
+
+            if (carRes.error) {
+                console.error('fetchFleet error:', carRes.error.message);
+            } else if (carRes.data) {
+                const mapped = carRes.data.map((c: Record<string, unknown>, i: number) => ({
                     id: `V${String(i + 1).padStart(3, '0')}`,
-                    brand: c.brand ?? '',
-                    model: c.model ?? '',
-                    year: c.year ?? 0,
-                    licensePlate: c.plate_number ?? '',
+                    brand: String(c.brand ?? ''),
+                    model: String(c.model ?? ''),
+                    year: Number(c.year ?? 0),
+                    licensePlate: String(c.plate_number ?? ''),
                     mileage: c.current_mileage != null ? `${Number(c.current_mileage).toLocaleString()} km` : '0 km',
                     status: c.status
-                        ? c.status.charAt(0).toUpperCase() + c.status.slice(1)
+                        ? String(c.status).charAt(0).toUpperCase() + String(c.status).slice(1)
                         : 'Available',
-                    transmission: c.transmission ?? '',
-                    fuelType: c.fuel_type ?? '',
+                    transmission: String(c.transmission ?? ''),
+                    fuelType: String(c.fuel_type ?? ''),
                     capacity: c.capacity != null ? `${c.capacity} seater` : '',
                     dailyRate: Number(c.rate_per_day ?? 0),
                     totalBookings: 0,
@@ -278,11 +225,56 @@ export default function FleetPage() {
                 setVehicles(mapped);
                 setFleetStats({
                     totalVehicles: mapped.length,
-                    available: mapped.filter((v: any) => v.status === 'Available').length,
-                    unavailable: mapped.filter((v: any) => v.status === 'Unavailable').length,
-                    maintenance: mapped.filter((v: any) => v.status === 'Maintenance').length,
+                    available: mapped.filter(v => v.status === 'Available').length,
+                    unavailable: mapped.filter(v => v.status === 'Unavailable').length,
+                    maintenance: mapped.filter(v => v.status === 'Maintenance').length,
                 });
             }
+
+            if (!inspRes.error && inspRes.data) {
+                setInspections(inspRes.data.map((row: Record<string, unknown>) => {
+                    const car = Array.isArray(row.car) ? row.car[0] as Record<string, unknown> : row.car as Record<string, unknown> | null;
+                    return {
+                        id: String(row.inspection_id ?? ''),
+                        vehicleId: String(row.car_id ?? ''),
+                        vehicleName: car ? `${car.brand ?? ''} ${car.model ?? ''}`.trim() : '',
+                        licensePlate: car ? String(car.plate_number ?? '') : '',
+                        inspectionDate: '',
+                        inspectedBy: String(row.inspected_by ?? ''),
+                        status: String(row.status ?? 'Pending'),
+                        damages: String(row.damages ?? ''),
+                        condition: '',
+                        comments: String(row.comments ?? ''),
+                    };
+                }));
+            }
+
+            if (!maintRes.error && maintRes.data) {
+                setMaintenanceRecords(maintRes.data.map((row: Record<string, unknown>) => {
+                    const car = Array.isArray(row.car) ? row.car[0] as Record<string, unknown> : row.car as Record<string, unknown> | null;
+                    const scheduledDate = String(row.schedule_date ?? '');
+                    const datePerformed = row.date_performed ? String(row.date_performed) : '';
+                    const costNum = Number(row.cost ?? 0);
+                    let status = 'Scheduled';
+                    if (datePerformed) { status = 'Completed'; }
+                    else if (scheduledDate && scheduledDate < today) { status = 'Overdue'; }
+                    return {
+                        id: String(row.maintenance_id ?? ''),
+                        vehicleId: String(row.car_id ?? ''),
+                        vehicleName: car ? `${car.brand ?? ''} ${car.model ?? ''}`.trim() : '',
+                        licensePlate: car ? String(car.plate_number ?? '') : '',
+                        type: String(row.service_type ?? ''),
+                        status,
+                        description: String(row.description ?? ''),
+                        scheduledDate: scheduledDate ? new Date(scheduledDate).toLocaleDateString('en-PH') : '',
+                        datePerformed: datePerformed ? new Date(datePerformed).toLocaleDateString('en-PH') : 'Not performed',
+                        cost: costNum > 0 ? `₱ ${costNum.toLocaleString()}` : '₱ 0.00',
+                        performedBy: String(row.performed_by ?? 'Not Assigned'),
+                        createdDate: String(row.created_at ?? ''),
+                    };
+                }));
+            }
+
             setIsLoading(false);
         }
         fetchFleet();
@@ -394,12 +386,14 @@ export default function FleetPage() {
                 />
             ) : activeTab === 'inspections' ? (
                 <VehicleInspectionsTab
+                    inspections={inspections}
                     onViewInspection={(i) => dispatch({ type: 'VIEW_INSPECTION', payload: i })}
                     onChangeStatus={(v) => dispatch({ type: 'CHANGE_STATUS', payload: v })}
                     onAddInspection={() => dispatch({ type: 'ADD_INSPECTION' })}
                 />
             ) : (
                 <MaintenanceRecordsTab
+                    maintenanceRecords={maintenanceRecords}
                     onAddRecord={() => dispatch({ type: 'ADD_MAINTENANCE' })}
                     onViewRecord={(r) => dispatch({ type: 'VIEW_RECORD', payload: r })}
                 />
@@ -626,19 +620,19 @@ function VehicleManagementTab({
 
 
 
-function MaintenanceRecordsTab({ onAddRecord, onViewRecord }: { onAddRecord: () => void; onViewRecord: (r: MaintenanceRecord) => void; }) {
+function MaintenanceRecordsTab({ maintenanceRecords, onAddRecord, onViewRecord }: { maintenanceRecords: MaintenanceRecord[]; onAddRecord: () => void; onViewRecord: (r: MaintenanceRecord) => void; }) {
     const [filterStatus, setFilterStatus] = useState('All');
     const [searchQuery, setSearchQuery] = useState('');
 
 
     const stats = {
-        completed: MAINTENANCE_RECORDS.filter(r => r.status === 'Completed').length,
-        scheduled: MAINTENANCE_RECORDS.filter(r => r.status === 'Scheduled').length,
-        overdue: MAINTENANCE_RECORDS.filter(r => r.status === 'Overdue').length,
+        completed: maintenanceRecords.filter(r => r.status === 'Completed').length,
+        scheduled: maintenanceRecords.filter(r => r.status === 'Scheduled').length,
+        overdue: maintenanceRecords.filter(r => r.status === 'Overdue').length,
     };
 
 
-    const filteredRecords = MAINTENANCE_RECORDS.filter(r => {
+    const filteredRecords = maintenanceRecords.filter(r => {
         const matchesStatus = filterStatus === 'All' || r.status === filterStatus;
         const matchesSearch = r.vehicleName.toLowerCase().includes(searchQuery.toLowerCase()) ||
             r.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -1328,11 +1322,11 @@ function AddMaintenanceModal({ preselectedVehicleId, existingRecord, onClose, on
 
 
 // Vehicle Inspections Tab
-function VehicleInspectionsTab({ onViewInspection, onChangeStatus, onAddInspection }: { onViewInspection: (i: InspectionRecord) => void; onChangeStatus: (v: VehicleData) => void; onAddInspection: () => void }) {
+function VehicleInspectionsTab({ inspections, onViewInspection, onChangeStatus, onAddInspection }: { inspections: InspectionRecord[]; onViewInspection: (i: InspectionRecord) => void; onChangeStatus: (v: VehicleData) => void; onAddInspection: () => void }) {
     const [searchQuery, setSearchQuery] = useState('');
 
 
-    const filteredInspections = INSPECTIONS.filter(i =>
+    const filteredInspections = inspections.filter(i =>
         i.vehicleName.toLowerCase().includes(searchQuery.toLowerCase()) ||
         i.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
         i.licensePlate.toLowerCase().includes(searchQuery.toLowerCase())
@@ -1788,7 +1782,7 @@ function AddInspectionModal({ onClose, onReject, onApprove }: { onClose: () => v
                 <div className="px-8 py-6 flex items-center justify-between border-b border-gray-100">
                     <div>
                         <h2 className="text-2xl font-bold text-gray-900">Inspecton Details</h2>
-                        <p className="text-lg font-bold text-gray-900 mt-1">#INSP-{String(INSPECTIONS.length + 1).padStart(3, '0')}</p>
+                        <p className="text-lg font-bold text-gray-900 mt-1">#INSP-New</p>
                     </div>
                     <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
                         <FaTimes className="w-6 h-6 text-gray-500" />

@@ -1,22 +1,36 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { supabase } from '../../lib/supabase';
 
-// Sample car data - in a real app, this would come from an API
-const carsData = [
-    { id: 1, name: 'Toyota Corolla', type: 'Sedan', seats: 5, transmission: 'Automatic', fuel: 'Gasoline', price: 1500 },
-    { id: 2, name: 'Honda Civic', type: 'Sedan', seats: 5, transmission: 'Automatic', fuel: 'Gasoline', price: 1600 },
-    { id: 3, name: 'Toyota Fortuner', type: 'SUV', seats: 7, transmission: 'Automatic', fuel: 'Diesel', price: 2500 },
-    { id: 4, name: 'Mitsubishi Montero', type: 'SUV', seats: 7, transmission: 'Automatic', fuel: 'Diesel', price: 2800 },
-    { id: 5, name: 'Toyota Hi-Ace', type: 'Van', seats: 7, transmission: 'Manual', fuel: 'Diesel', price: 3000 },
-    { id: 6, name: 'Honda City', type: 'Sedan', seats: 5, transmission: 'Manual', fuel: 'Gasoline', price: 1400 },
-    { id: 7, name: 'Nissan Navara', type: 'SUV', seats: 5, transmission: 'Automatic', fuel: 'Diesel', price: 2200 },
-    { id: 8, name: 'Toyota Vios', type: 'Sedan', seats: 5, transmission: 'Automatic', fuel: 'Gasoline', price: 1300 },
-];
+type CarItem = { id: string; name: string; type: string; seats: number; transmission: string; fuel: string; price: number };
 
 export default function CarsSection() {
     const router = useRouter();
+
+    const [carsData, setCarsData] = useState<CarItem[]>([]);
+
+    useEffect(() => {
+        async function fetchCars() {
+            const { data, error } = await supabase
+                .from('car')
+                .select('car_id, brand, model, capacity, transmission, fuel_type, rate_per_day')
+                .eq('status', 'available');
+            if (!error && data) {
+                setCarsData(data.map((c: Record<string, unknown>) => ({
+                    id: String(c.car_id ?? ''),
+                    name: `${c.brand ?? ''} ${c.model ?? ''}`.trim(),
+                    type: '',
+                    seats: Number(c.capacity ?? 0),
+                    transmission: String(c.transmission ?? ''),
+                    fuel: String(c.fuel_type ?? ''),
+                    price: Number(c.rate_per_day ?? 0),
+                })));
+            }
+        }
+        fetchCars();
+    }, []);
 
     // Filter states
     const [carType, setCarType] = useState('All Types');
@@ -41,7 +55,7 @@ export default function CarsSection() {
 
             return true;
         });
-    }, [carType, capacity, transmission, fuelType]);
+    }, [carsData, carType, capacity, transmission, fuelType]);
 
     return (
         <section className="w-full bg-background py-20">

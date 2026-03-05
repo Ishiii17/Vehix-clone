@@ -55,46 +55,6 @@ function toDisplayUser(row: Record<string, unknown>): User {
     };
 }
 
-// ─── Sample Data (Fallback for Development) ──────────────────────
-
-const SAMPLE_USERS: User[] = [
-    {
-        id: '1',
-        name: 'Juan Dela Cruz',
-        email: 'KennethJohn@gmail.com',
-        contactNumber: '09641379852',
-        role: 'Client',
-        createdOn: '08/05/2025',
-        status: 'active',
-    },
-    {
-        id: '2',
-        name: 'Kenneth Cantillas',
-        email: 'JohnStaffacc@gmail.com',
-        contactNumber: '09789153216',
-        role: 'Staff',
-        createdOn: '07/15/2025',
-        status: 'active',
-    },
-    {
-        id: '3',
-        name: 'Maria Santos',
-        email: 'maria.santos@gmail.com',
-        contactNumber: '09123456789',
-        role: 'Admin',
-        createdOn: '06/01/2025',
-        status: 'active',
-    },
-    {
-        id: '4',
-        name: 'Pedro Reyes',
-        email: 'pedro.reyes@gmail.com',
-        contactNumber: '09987654321',
-        role: 'Client',
-        createdOn: '07/20/2025',
-        status: 'active',
-    },
-];
 
 // ─── Main Component ──────────────────────────────────────────────
 
@@ -160,10 +120,6 @@ export default function UsersPage() {
             console.error('Error fetching users:', err);
             setError('Unable to load users. Please try again later.');
 
-            // Fallback to sample data for development
-            if (process.env.NODE_ENV === 'development') {
-                setUsers(SAMPLE_USERS);
-            }
         } finally {
             setIsLoading(false);
         }
