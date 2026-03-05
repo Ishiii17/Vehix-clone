@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { useState, useEffect, useRef } from 'react';
+import { supabase } from './lib/supabase';
 import { FaChevronLeft, FaChevronRight, FaArrowDown } from 'react-icons/fa';
 
 // Components
@@ -50,21 +51,32 @@ function RevealSection({ children, className = "" }: { children: React.ReactNode
 
 export default function HomePage() {
   const [currentTestimonial, setCurrentTestimonial] = useState(0);
+  const [testimonials, setTestimonials] = useState<{ name: string; quote: string }[]>([]);
 
-  const testimonials = [
-    {
-      name: "Bernard Diaz",
-      quote: "The owner is very easy to deal with, very professional and responds very quickly to my queries. Very affordable prices for a car rental, especially the unit I rented, it was in very good condition, interior smells good neat and very tidy, ac was so cold and the best of all, gas consumption was very low! So far the best car rental service in cebu that I have done businesses with! Will surely rent again!"
-    },
-    {
-      name: "Sarah Jenkins",
-      quote: "Absolutely fantastic experience! The booking process was smooth, and the car was spotless. I highly recommend Queen Car Rental for anyone visiting Cebu."
-    },
-    {
-      name: "Mark Thompson",
-      quote: "Reliable, affordable, and excellent customer service. The team went above and beyond to accommodate our schedule. We had zero issues during our entire trip."
+  useEffect(() => {
+    async function fetchTestimonials() {
+      const { data } = await supabase
+        .from('feedback')
+        .select('message, rating, users(first_name, last_name)')
+        .gte('rating', 4)
+        .order('date_posted', { ascending: false })
+        .limit(10);
+      if (data) {
+        const mapped = data
+          .map((f: Record<string, unknown>) => {
+            const user = Array.isArray(f.users) ? f.users[0] as Record<string, unknown> : f.users as Record<string, unknown> | null;
+            return {
+              name: user ? `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() || 'Customer' : 'Customer',
+              quote: String(f.message ?? ''),
+            };
+          })
+          .filter(t => t.quote.length > 0);
+        setTestimonials(mapped);
+        setCurrentTestimonial(0);
+      }
     }
-  ];
+    fetchTestimonials();
+  }, []);
 
 
   const handleNext = () => {
@@ -262,15 +274,19 @@ export default function HomePage() {
                   &ldquo;
                 </div>
 
-                <div key={currentTestimonial} className="relative z-10 animate-fade-in-up">
-                  <p className="text-gray-600 leading-relaxed text-lg italic mb-8">
-                    &ldquo;{testimonials[currentTestimonial].quote}&rdquo;
-                  </p>
+                {testimonials.length > 0 ? (
+                  <div key={currentTestimonial} className="relative z-10 animate-fade-in-up">
+                    <p className="text-gray-600 leading-relaxed text-lg italic mb-8">
+                      &ldquo;{testimonials[currentTestimonial].quote}&rdquo;
+                    </p>
 
-                  <div className="border-t border-gray-100 pt-6">
-                    <h4 className="font-bold text-xl text-gray-900">{testimonials[currentTestimonial].name}</h4>
+                    <div className="border-t border-gray-100 pt-6">
+                      <h4 className="font-bold text-xl text-gray-900">{testimonials[currentTestimonial].name}</h4>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <p className="text-gray-400 italic text-center">No reviews yet.</p>
+                )}
               </div>
 
             </div>

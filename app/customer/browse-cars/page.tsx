@@ -1,25 +1,51 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { FaFilter, FaUsers, FaCar, FaCog, FaGasPump, FaCheckCircle, FaTimes, FaCalendarAlt, FaMapMarkerAlt } from 'react-icons/fa';
+import { supabase } from '../../lib/supabase';
 
-// Car data matching fleet vehicles
-const CARS = [
-    { id: 1, name: 'Toyota Avanza', year: 2025, type: 'MPV', seats: 7, transmission: 'Automatic', fuel: 'Gasoline', dailyRate: 2500, status: 'Available' },
-    { id: 2, name: 'Toyota Vios', year: 2025, type: 'Sedan', seats: 5, transmission: 'Automatic', fuel: 'Gasoline', dailyRate: 1500, status: 'Available' },
-    { id: 3, name: 'Toyota Vios', year: 2025, type: 'Sedan', seats: 5, transmission: 'Automatic', fuel: 'Gasoline', dailyRate: 1500, status: 'Available' },
-    { id: 4, name: 'Toyota Wigo', year: 2018, type: 'Hatchback', seats: 5, transmission: 'Manual', fuel: 'Gasoline', dailyRate: 1200, status: 'Available' },
-    { id: 5, name: 'Toyota Wigo', year: 2025, type: 'Hatchback', seats: 5, transmission: 'Automatic', fuel: 'Gasoline', dailyRate: 1200, status: 'Available' },
-    { id: 6, name: 'Mitsubishi Mirage', year: 2022, type: 'Hatchback', seats: 5, transmission: 'Automatic', fuel: 'Gasoline', dailyRate: 1500, status: 'Available' },
-    { id: 7, name: 'Toyota Vios', year: 2025, type: 'Sedan', seats: 5, transmission: 'Automatic', fuel: 'Gasoline', dailyRate: 1500, status: 'Available' },
-    { id: 8, name: 'Toyota Wigo', year: 2018, type: 'Hatchback', seats: 5, transmission: 'Manual', fuel: 'Gasoline', dailyRate: 1200, status: 'Available' },
-    { id: 9, name: 'Toyota Wigo', year: 2025, type: 'Hatchback', seats: 5, transmission: 'Automatic', fuel: 'Gasoline', dailyRate: 1200, status: 'Available' },
-    { id: 10, name: 'Toyota Wigo', year: 2022, type: 'Hatchback', seats: 5, transmission: 'Automatic', fuel: 'Gasoline', dailyRate: 1200, status: 'Available' },
-];
-
-type Car = typeof CARS[number];
+type Car = {
+    id: string;
+    name: string;
+    year: number;
+    type: string;
+    seats: number;
+    transmission: string;
+    fuel: string;
+    dailyRate: number;
+    status: string;
+};
 
 export default function CarsPage() {
+    const [cars, setCars] = useState<Car[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        async function fetchCars() {
+            const { data, error } = await supabase
+                .from('car')
+                .select('car_id, brand, model, year, capacity, transmission, fuel_type, rate_per_day, status')
+                .eq('status', 'available');
+            if (!error && data) {
+                setCars(data.map((c: any) => ({
+                    id: c.car_id,
+                    name: `${c.brand ?? ''} ${c.model ?? ''}`.trim(),
+                    year: c.year ?? 0,
+                    type: '',
+                    seats: Number(c.capacity ?? 0),
+                    transmission: c.transmission ?? '',
+                    fuel: c.fuel_type ?? '',
+                    dailyRate: Number(c.rate_per_day ?? 0),
+                    status: c.status
+                        ? c.status.charAt(0).toUpperCase() + c.status.slice(1)
+                        : 'Available',
+                })));
+            }
+            setIsLoading(false);
+        }
+        fetchCars();
+    }, []);
+
     // Filter states
     const [carType, setCarType] = useState('All');
     const [capacity, setCapacity] = useState('All');
@@ -35,7 +61,7 @@ export default function CarsPage() {
 
     // Filtered cars
     const filteredCars = useMemo(() => {
-        return CARS.filter((car) => {
+        return cars.filter((car) => {
             if (carType !== 'All' && car.type !== carType) return false;
             if (capacity !== 'All') {
                 const seatNum = parseInt(capacity);
@@ -161,7 +187,9 @@ export default function CarsPage() {
             </div>
 
             {/* Results Count */}
-            <p className="text-sm font-bold text-gray-900">{filteredCars.length} Results</p>
+            <p className="text-sm font-bold text-gray-900">
+                {isLoading ? 'Loading...' : `${filteredCars.length} Results`}
+            </p>
 
             {/* Car Cards Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
