@@ -79,8 +79,9 @@ export default function CustomerHeader() {
         if (path === '/customer') return 'Overview';
         const segment = path.split('/')[2];
         if (!segment) return 'Overview';
-        if (segment === 'bookings') return 'My Bookings';
+        if (segment === 'bookings') return 'Checkout';
         if (segment === 'browse-cars') return 'Browse Cars';
+        if (segment === 'my-bookings') return 'My Reservations';
         return segment.charAt(0).toUpperCase() + segment.slice(1);
     };
 

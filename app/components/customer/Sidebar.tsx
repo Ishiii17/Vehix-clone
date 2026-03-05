@@ -7,18 +7,18 @@ import { useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import {
     FaThLarge,
-    FaCalendarCheck,
     FaCalendarAlt,
     FaCar,
+    FaClipboardList,
     FaCommentDots,
     FaSignOutAlt
 } from 'react-icons/fa';
 
 const menuItems = [
     { name: 'Dashboard', icon: FaThLarge, href: '/customer' },
-    { name: 'My Bookings', icon: FaCalendarCheck, href: '/customer/bookings' },
-    { name: 'Calendar', icon: FaCalendarAlt, href: '/customer/calendar' },
     { name: 'Browse Cars', icon: FaCar, href: '/customer/browse-cars' },
+    { name: 'My Reservations', icon: FaClipboardList, href: '/customer/my-bookings' },
+    { name: 'Calendar', icon: FaCalendarAlt, href: '/customer/calendar' },
     { name: 'Feedback', icon: FaCommentDots, href: '/customer/feedback' },
 ];
 

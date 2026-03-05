@@ -48,6 +48,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
     'calendar',
     'my-bookings',
     'browse-cars',
+    'bookings',
     'feedback',
   ],
 };

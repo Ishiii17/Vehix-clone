@@ -164,14 +164,10 @@ export default function FeedbackPage() {
             const { error: insertErr } = await supabase
                 .from('feedback')
                 .insert([{
-                    booking_id: payload.bookingId,
-                    vehicle_rating: payload.vehicleRating,
-                    service_rating: payload.serviceRating,
-                    overall_rating: payload.overallRating,
-                    comments: payload.comments,
-                    would_recommend: payload.wouldRecommend,
-                    submitted_at: payload.submittedAt,
-                    customer_id: user?.id,
+                    reservation_id: payload.bookingId,
+                    rating: payload.overallRating,
+                    message: payload.comments,
+                    user_id: user?.id,
                 }]);
 
             if (insertErr) throw insertErr;
