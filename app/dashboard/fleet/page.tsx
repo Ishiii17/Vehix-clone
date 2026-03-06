@@ -188,10 +188,9 @@ export default function FleetPage() {
     const [maintenanceRecords, setMaintenanceRecords] = useState<MaintenanceRecord[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
-    useEffect(() => {
-        async function fetchFleet() {
-            setIsLoading(true);
-            const today = new Date().toISOString().split('T')[0];
+    async function fetchFleet() {
+        setIsLoading(true);
+        const today = new Date().toISOString().split('T')[0];
 
             const [carRes, inspRes, maintRes] = await Promise.all([
                 supabase.from('car').select('car_id, brand, model, year, plate_number, capacity, transmission, fuel_type, rate_per_day, status, current_mileage'),
@@ -202,8 +201,8 @@ export default function FleetPage() {
             if (carRes.error) {
                 console.error('fetchFleet error:', carRes.error.message);
             } else if (carRes.data) {
-                const mapped = carRes.data.map((c: Record<string, unknown>, i: number) => ({
-                    id: `V${String(i + 1).padStart(3, '0')}`,
+                const mapped = carRes.data.map((c: Record<string, unknown>) => ({
+                    id: String(c.car_id ?? ''),
                     brand: String(c.brand ?? ''),
                     model: String(c.model ?? ''),
                     year: Number(c.year ?? 0),
@@ -276,7 +275,9 @@ export default function FleetPage() {
             }
 
             setIsLoading(false);
-        }
+    }
+
+    useEffect(() => {
         fetchFleet();
     }, []);
 
@@ -415,7 +416,7 @@ export default function FleetPage() {
                 <AddVehicleModal
                     vehicle={editVehicle}
                     onClose={() => dispatch({ type: 'CLOSE_VEHICLE_FORM' })}
-                    onSuccess={() => dispatch({ type: 'VEHICLE_FORM_SUCCESS', payload: editVehicle ? 'Vehicle updated successfully' : 'Vehicle added successfully' })}
+                    onSuccess={() => { fetchFleet(); dispatch({ type: 'VEHICLE_FORM_SUCCESS', payload: editVehicle ? 'Vehicle updated successfully' : 'Vehicle added successfully' }); }}
                 />
             )}
 
@@ -435,8 +436,9 @@ export default function FleetPage() {
                 <AddMaintenanceModal
                     preselectedVehicleId={maintenanceVehicle?.id}
                     existingRecord={editRecord}
+                    vehicles={vehicles}
                     onClose={() => dispatch({ type: 'CLOSE_MAINTENANCE_FORM' })}
-                    onSuccess={() => dispatch({ type: 'MAINTENANCE_FORM_SUCCESS', payload: editRecord ? 'Maintenance record updated successfully' : 'Maintenance record created successfully' })}
+                    onSuccess={() => { fetchFleet(); dispatch({ type: 'MAINTENANCE_FORM_SUCCESS', payload: editRecord ? 'Maintenance record updated successfully' : 'Maintenance record created successfully' }); }}
                 />
             )}
 
@@ -446,7 +448,7 @@ export default function FleetPage() {
                 <ChangeVehicleStatusModal
                     vehicle={changeStatusVehicle}
                     onClose={() => dispatch({ type: 'CLOSE_STATUS' })}
-                    onConfirm={(newStatus) => dispatch({ type: 'STATUS_SUCCESS', payload: `Vehicle status changed to ${newStatus}` })}
+                    onConfirm={(newStatus) => { fetchFleet(); dispatch({ type: 'STATUS_SUCCESS', payload: `Vehicle status changed to ${newStatus}` }); }}
                 />
             )}
 
@@ -466,7 +468,7 @@ export default function FleetPage() {
                 <EditInspectionModal
                     inspection={editInspection}
                     onClose={() => dispatch({ type: 'CLOSE_INSPECTION_FORM' })}
-                    onSave={() => dispatch({ type: 'INSPECTION_FORM_SUCCESS', payload: 'Inspection details updated successfully' })}
+                    onSave={() => { fetchFleet(); dispatch({ type: 'INSPECTION_FORM_SUCCESS', payload: 'Inspection details updated successfully' }); }}
                 />
             )}
 
@@ -474,9 +476,10 @@ export default function FleetPage() {
             {/* Add New Inspection Modal */}
             {showAddInspection && (
                 <AddInspectionModal
+                    vehicles={vehicles}
                     onClose={() => dispatch({ type: 'CLOSE_ADD_INSPECTION' })}
                     onReject={() => dispatch({ type: 'CLOSE_ADD_INSPECTION' })}
-                    onApprove={() => dispatch({ type: 'ADD_INSPECTION_SUCCESS', payload: 'Inspection approved successfully' })}
+                    onApprove={() => { fetchFleet(); dispatch({ type: 'ADD_INSPECTION_SUCCESS', payload: 'Inspection added successfully' }); }}
                 />
             )}
 
@@ -826,7 +829,7 @@ function ViewMaintenanceModal({ record, onClose, onEdit }: { record: Maintenance
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose}></div>
+            <div className="absolute inset-0 bg-black/60" onClick={onClose}></div>
             <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden animate-[fadeInScale_0.3s_ease-out]">
                 {/* Header */}
                 <div className="px-8 py-6 flex items-center justify-between border-b border-gray-100">
@@ -927,7 +930,7 @@ function ViewMaintenanceModal({ record, onClose, onEdit }: { record: Maintenance
 function ViewVehicleModal({ vehicle, onClose, onEdit }: { vehicle: VehicleData; onClose: () => void; onEdit: () => void }) {
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose}></div>
+            <div className="absolute inset-0 bg-black/60" onClick={onClose}></div>
             <div className="relative bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-[fadeInScale_0.3s_ease-out]">
                 {/* Header */}
                 <div className="px-6 py-5 flex items-center justify-between border-b border-gray-100">
@@ -1015,7 +1018,6 @@ function ViewVehicleModal({ vehicle, onClose, onEdit }: { vehicle: VehicleData; 
 
 // Add / Edit Vehicle Modal
 function AddVehicleModal({ vehicle, onClose, onSuccess }: { vehicle?: VehicleData | null; onClose: () => void; onSuccess: () => void }) {
-    // Defaults or Existing Data
     const [brand, setBrand] = useState(vehicle?.brand || '');
     const [model, setModel] = useState(vehicle?.model || '');
     const [year, setYear] = useState(vehicle?.year ? String(vehicle.year) : '');
@@ -1026,9 +1028,45 @@ function AddVehicleModal({ vehicle, onClose, onSuccess }: { vehicle?: VehicleDat
     const [fuelType, setFuelType] = useState(vehicle?.fuelType || '');
     const [capacity, setCapacity] = useState(vehicle?.capacity || '');
     const [dailyRate, setDailyRate] = useState(vehicle?.dailyRate ? String(vehicle.dailyRate) : '');
-
+    const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState('');
 
     const isEditing = !!vehicle;
+
+    async function handleSave() {
+        setSaveError('');
+        if (!brand.trim() || !model.trim() || !year || !licensePlate.trim() || !transmission || !fuelType || !capacity || !dailyRate) {
+            setSaveError('Please fill in all required fields.');
+            return;
+        }
+        setSaving(true);
+        try {
+            const parsedCapacity = parseInt(capacity) || 0;
+            const parsedMileage = parseFloat(mileage.replace(/[^0-9.]/g, '')) || 0;
+            const row = {
+                brand, model,
+                year: Number(year) || 0,
+                plate_number: licensePlate,
+                current_mileage: parsedMileage,
+                status: (status || 'available').toLowerCase(),
+                transmission, fuel_type: fuelType,
+                capacity: parsedCapacity,
+                rate_per_day: Number(dailyRate) || 0,
+            };
+            let error;
+            if (isEditing) {
+                ({ error } = await supabase.from('car').update(row).eq('car_id', vehicle!.id));
+            } else {
+                ({ error } = await supabase.from('car').insert(row));
+            }
+            if (error) { setSaveError(error.message); return; }
+            onSuccess();
+        } catch (err: any) {
+            setSaveError(err?.message || 'Unexpected error');
+        } finally {
+            setSaving(false);
+        }
+    }
 
 
     const inputStyle = "w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500/20 focus:border-green-500 transition-all";
@@ -1037,7 +1075,7 @@ function AddVehicleModal({ vehicle, onClose, onSuccess }: { vehicle?: VehicleDat
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose}></div>
+            <div className="absolute inset-0 bg-black/60" onClick={onClose}></div>
             <div className="relative bg-white rounded-3xl shadow-2xl w-full max-w-4xl overflow-hidden animate-[fadeInScale_0.3s_ease-out]">
                 {/* Header */}
                 <div className="px-8 py-6 border-b border-gray-100 flex items-center justify-between">
@@ -1078,7 +1116,7 @@ function AddVehicleModal({ vehicle, onClose, onSuccess }: { vehicle?: VehicleDat
                         <div className="grid grid-cols-2 gap-5">
                             <div>
                                 <label className={labelStyle}>Year</label>
-                                <input type="text" placeholder="Enter year of manufacture" value={year} onChange={e => setYear(e.target.value)} className={inputStyle} />
+                                <input type="number" placeholder="Enter year of manufacture" value={year} onChange={e => setYear(e.target.value)} className={inputStyle} />
                             </div>
                             <div>
                                 <label className={labelStyle}>License Plate</label>
@@ -1090,7 +1128,7 @@ function AddVehicleModal({ vehicle, onClose, onSuccess }: { vehicle?: VehicleDat
                         <div className="grid grid-cols-2 gap-5">
                             <div>
                                 <label className={labelStyle}>Mileage</label>
-                                <input type="text" placeholder="Enter mileage" value={mileage} onChange={e => setMileage(e.target.value)} className={inputStyle} />
+                                <input type="number" placeholder="Enter mileage" value={mileage} onChange={e => setMileage(e.target.value)} className={inputStyle} />
                             </div>
                             <div>
                                 <label className={labelStyle}>Transmission</label>
@@ -1141,20 +1179,24 @@ function AddVehicleModal({ vehicle, onClose, onSuccess }: { vehicle?: VehicleDat
                             </div>
                             <div>
                                 <label className={labelStyle}>Daily Rate</label>
-                                <input type="text" placeholder="Set daily rental rate" value={dailyRate} onChange={e => setDailyRate(e.target.value)} className={inputStyle} />
+                                <input type="number" placeholder="Set daily rental rate" value={dailyRate} onChange={e => setDailyRate(e.target.value)} className={inputStyle} />
                             </div>
                         </div>
                     </div>
                 </div>
 
 
+                {saveError && (
+                    <div className="mx-8 mb-2 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{saveError}</div>
+                )}
+
                 {/* Footer Buttons */}
                 <div className="px-8 py-6 bg-gray-50 border-t border-gray-100 flex justify-end gap-3">
                     <button onClick={onClose} className="px-6 py-2.5 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition-colors shadow-sm">
                         Cancel
                     </button>
-                    <button onClick={onSuccess} className="px-6 py-2.5 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-sm">
-                        {isEditing ? 'Update Vehicle' : 'Add Vehicle'}
+                    <button onClick={handleSave} disabled={saving} className="px-6 py-2.5 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-sm disabled:opacity-50">
+                        {saving ? 'Saving...' : isEditing ? 'Update Vehicle' : 'Add Vehicle'}
                     </button>
                 </div>
             </div>
@@ -1193,28 +1235,59 @@ function SuccessModal({ message, onClose }: { message: string; onClose: () => vo
 
 
 // Add / Edit Maintenance Modal
-function AddMaintenanceModal({ preselectedVehicleId, existingRecord, onClose, onSuccess }: { preselectedVehicleId?: string; existingRecord?: MaintenanceRecord | null; onClose: () => void; onSuccess: () => void }) {
-    // Defaults or Existing Data
+function AddMaintenanceModal({ preselectedVehicleId, existingRecord, vehicles, onClose, onSuccess }: { preselectedVehicleId?: string; existingRecord?: MaintenanceRecord | null; vehicles: VehicleData[]; onClose: () => void; onSuccess: () => void }) {
     const [vehicleId, setVehicleId] = useState(existingRecord?.vehicleId || preselectedVehicleId || '');
-    const [vehicleName, setVehicleName] = useState(existingRecord?.vehicleName || ''); // ideally this should update when vehicleId changes if we had a lookup
-    const [licensePlate, setLicensePlate] = useState(existingRecord?.licensePlate || '');
     const [type, setType] = useState(existingRecord?.type || '');
     const [status, setStatus] = useState(existingRecord?.status || 'Scheduled');
     const [description, setDescription] = useState(existingRecord?.description || '');
     const [scheduledDate, setScheduledDate] = useState(existingRecord?.scheduledDate || '');
-    const [datePerformed, setDatePerformed] = useState(existingRecord?.datePerformed || '');
+    const [datePerformed, setDatePerformed] = useState(existingRecord?.datePerformed === 'Not performed' ? '' : (existingRecord?.datePerformed || ''));
     const [cost, setCost] = useState(existingRecord?.cost || '');
-    const [performedBy, setPerformedBy] = useState(existingRecord?.performedBy || '');
-
+    const [performedBy, setPerformedBy] = useState(existingRecord?.performedBy === 'Not Assigned' ? '' : (existingRecord?.performedBy || ''));
+    const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState('');
 
     const isEditing = !!existingRecord;
+
+    async function handleSave() {
+        setSaveError('');
+        if (!vehicleId || !type || !scheduledDate) {
+            setSaveError('Please fill in Vehicle, Type, and Scheduled Date.');
+            return;
+        }
+        setSaving(true);
+        try {
+            const parsedCost = parseFloat(cost.replace(/[^0-9.]/g, '')) || 0;
+            const row = {
+                car_id: vehicleId,
+                service_type: type,
+                description,
+                cost: parsedCost,
+                performed_by: performedBy,
+                schedule_date: scheduledDate || null,
+                date_performed: datePerformed || null,
+            };
+            let error;
+            if (isEditing) {
+                ({ error } = await supabase.from('maintenance').update(row).eq('maintenance_id', existingRecord!.id));
+            } else {
+                ({ error } = await supabase.from('maintenance').insert(row));
+            }
+            if (error) { setSaveError(error.message); return; }
+            onSuccess();
+        } catch (err: any) {
+            setSaveError(err?.message || 'Unexpected error');
+        } finally {
+            setSaving(false);
+        }
+    }
     const inputStyle = "w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all";
     const labelStyle = "block text-sm font-semibold text-gray-900 mb-1.5";
 
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose}></div>
+            <div className="absolute inset-0 bg-black/60" onClick={onClose}></div>
             <div className="relative bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden animate-[fadeInScale_0.3s_ease-out]">
                 {/* Header */}
                 <div className="px-8 py-6 border-b border-gray-100 flex items-center justify-between">
@@ -1227,13 +1300,17 @@ function AddMaintenanceModal({ preselectedVehicleId, existingRecord, onClose, on
 
                 <div className="p-8 space-y-5 max-h-[70vh] overflow-y-auto">
                     <div className="grid grid-cols-2 gap-5">
-                        {/* TODO: In a real app, this would be a select dropdown of vehicles */}
                         <div>
-                            <label className={labelStyle}>Vehicle ID</label>
-                            <input type="text" placeholder="V001" value={vehicleId} onChange={e => setVehicleId(e.target.value)} className={inputStyle} readOnly={!!preselectedVehicleId} />
+                            <label className={labelStyle}>Vehicle <span className="text-red-500">*</span></label>
+                            <select value={vehicleId} onChange={e => setVehicleId(e.target.value)} className={inputStyle} disabled={!!preselectedVehicleId}>
+                                <option value="">Select vehicle</option>
+                                {vehicles.map(v => (
+                                    <option key={v.id} value={v.id}>{v.brand} {v.model} - {v.licensePlate}</option>
+                                ))}
+                            </select>
                         </div>
                         <div>
-                            <label className={labelStyle}>Type</label>
+                            <label className={labelStyle}>Type <span className="text-red-500">*</span></label>
                             <select value={type} onChange={e => setType(e.target.value)} className={inputStyle}>
                                 <option value="">Select type</option>
                                 <option value="Oil Change">Oil Change</option>
@@ -1241,18 +1318,6 @@ function AddMaintenanceModal({ preselectedVehicleId, existingRecord, onClose, on
                                 <option value="Inspection">Inspection</option>
                                 <option value="Repair">Repair</option>
                             </select>
-                        </div>
-                    </div>
-
-
-                    <div className="grid grid-cols-2 gap-5">
-                        <div>
-                            <label className={labelStyle}>Vehicle Name</label>
-                            <input type="text" placeholder="Toyota Vios" value={vehicleName} onChange={e => setVehicleName(e.target.value)} className={inputStyle} />
-                        </div>
-                        <div>
-                            <label className={labelStyle}>License Plate</label>
-                            <input type="text" placeholder="ABC 1234" value={licensePlate} onChange={e => setLicensePlate(e.target.value)} className={inputStyle} />
                         </div>
                     </div>
 
@@ -1282,14 +1347,14 @@ function AddMaintenanceModal({ preselectedVehicleId, existingRecord, onClose, on
                         </div>
                         <div>
                             <label className={labelStyle}>Cost</label>
-                            <input type="text" placeholder="e.g. 4000" value={cost} onChange={e => setCost(e.target.value)} className={inputStyle} />
+                            <input type="number" placeholder="e.g. 4000" value={cost} onChange={e => setCost(e.target.value)} className={inputStyle} />
                         </div>
                     </div>
 
 
                     <div className="grid grid-cols-2 gap-5">
                         <div>
-                            <label className={labelStyle}>Scheduled Date</label>
+                            <label className={labelStyle}>Scheduled Date <span className="text-red-500">*</span></label>
                             <input type="date" value={scheduledDate} onChange={e => setScheduledDate(e.target.value)} className={inputStyle} />
                         </div>
                         <div>
@@ -1306,13 +1371,17 @@ function AddMaintenanceModal({ preselectedVehicleId, existingRecord, onClose, on
                 </div>
 
 
+                {saveError && (
+                    <div className="mx-8 mb-2 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{saveError}</div>
+                )}
+
                 {/* Footer Buttons */}
                 <div className="px-8 py-6 bg-gray-50 border-t border-gray-100 flex justify-end gap-3">
                     <button onClick={onClose} className="px-6 py-2.5 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition-colors shadow-sm">
                         Cancel
                     </button>
-                    <button onClick={onSuccess} className="px-6 py-2.5 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-sm">
-                        {isEditing ? 'Update Record' : 'Add Record'}
+                    <button onClick={handleSave} disabled={saving} className="px-6 py-2.5 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-sm disabled:opacity-50">
+                        {saving ? 'Saving...' : isEditing ? 'Update Record' : 'Add Record'}
                     </button>
                 </div>
             </div>
@@ -1428,11 +1497,21 @@ function VehicleInspectionsTab({ inspections, onViewInspection, onChangeStatus, 
 // Change Vehicle Status Modal
 function ChangeVehicleStatusModal({ vehicle, onClose, onConfirm }: { vehicle: VehicleData; onClose: () => void; onConfirm: (newStatus: string) => void }) {
     const [newStatus, setNewStatus] = useState('');
+    const [saving, setSaving] = useState(false);
+
+    async function handleConfirm() {
+        if (!newStatus) return;
+        setSaving(true);
+        const { error } = await supabase.from('car').update({ status: newStatus.toLowerCase() }).eq('car_id', vehicle.id);
+        setSaving(false);
+        if (error) { console.error('Change status error:', error.message); return; }
+        onConfirm(newStatus);
+    }
 
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose}></div>
+            <div className="absolute inset-0 bg-black/60" onClick={onClose}></div>
             <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden animate-[fadeInScale_0.3s_ease-out] border-2 border-gray-900">
                 {/* Header */}
                 <div className="px-8 py-6 flex items-center justify-between">
@@ -1492,10 +1571,11 @@ function ChangeVehicleStatusModal({ vehicle, onClose, onConfirm }: { vehicle: Ve
                         Cancel
                     </button>
                     <button
-                        onClick={() => newStatus && onConfirm(newStatus)}
-                        className="px-6 py-2.5 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-sm"
+                        onClick={handleConfirm}
+                        disabled={!newStatus || saving}
+                        className="px-6 py-2.5 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-sm disabled:opacity-50"
                     >
-                        Confirm
+                        {saving ? 'Saving...' : 'Confirm'}
                     </button>
                 </div>
             </div>
@@ -1522,7 +1602,7 @@ function ViewInspectionModal({ inspection, onClose, onEdit }: { inspection: Insp
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose}></div>
+            <div className="absolute inset-0 bg-black/60" onClick={onClose}></div>
             <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-xl overflow-hidden animate-[fadeInScale_0.3s_ease-out]">
                 {/* Header */}
                 <div className="px-8 py-6 flex items-center justify-between border-b border-gray-100">
@@ -1638,6 +1718,31 @@ function EditInspectionModal({ inspection, onClose, onSave }: { inspection: Insp
     const [condition, setCondition] = useState(inspection.condition || '');
     const [status, setStatus] = useState(inspection.status || '');
     const [comments, setComments] = useState(inspection.comments || '');
+    const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState('');
+
+    async function handleSave() {
+        setSaveError('');
+        if (!status) {
+            setSaveError('Please select a Status.');
+            return;
+        }
+        setSaving(true);
+        try {
+            const { error } = await supabase.from('inspection').update({
+                inspected_by: inspectedBy,
+                status: status.toLowerCase(),
+                damages,
+                comments,
+            }).eq('inspection_id', inspection.id);
+            if (error) { setSaveError(error.message); return; }
+            onSave();
+        } catch (err: any) {
+            setSaveError(err?.message || 'Unexpected error');
+        } finally {
+            setSaving(false);
+        }
+    }
 
 
     const inputStyle = "w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all";
@@ -1646,7 +1751,7 @@ function EditInspectionModal({ inspection, onClose, onSave }: { inspection: Insp
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose}></div>
+            <div className="absolute inset-0 bg-black/60" onClick={onClose}></div>
             <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-xl overflow-hidden animate-[fadeInScale_0.3s_ease-out]">
                 {/* Header */}
                 <div className="px-8 py-6 flex items-center justify-between border-b border-gray-100">
@@ -1738,6 +1843,10 @@ function EditInspectionModal({ inspection, onClose, onSave }: { inspection: Insp
                 </div>
 
 
+                {saveError && (
+                    <div className="mx-8 mb-2 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{saveError}</div>
+                )}
+
                 {/* Footer */}
                 <div className="px-8 py-6 bg-white border-t border-gray-100 flex justify-end gap-3">
                     <button
@@ -1747,10 +1856,11 @@ function EditInspectionModal({ inspection, onClose, onSave }: { inspection: Insp
                         Close
                     </button>
                     <button
-                        onClick={onSave}
-                        className="px-6 py-2.5 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-sm"
+                        onClick={handleSave}
+                        disabled={saving}
+                        className="px-6 py-2.5 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-sm disabled:opacity-50"
                     >
-                        Save Changes
+                        {saving ? 'Saving...' : 'Save Changes'}
                     </button>
                 </div>
             </div>
@@ -1760,14 +1870,40 @@ function EditInspectionModal({ inspection, onClose, onSave }: { inspection: Insp
 
 
 // Add New Inspection Modal
-function AddInspectionModal({ onClose, onReject, onApprove }: { onClose: () => void; onReject: () => void; onApprove: () => void }) {
-    const [vehicle, setVehicle] = useState('');
+function AddInspectionModal({ vehicles, onClose, onReject, onApprove }: { vehicles: VehicleData[]; onClose: () => void; onReject: () => void; onApprove: () => void }) {
+    const [carId, setCarId] = useState('');
     const [inspectionDate, setInspectionDate] = useState('');
     const [inspectedBy, setInspectedBy] = useState('');
     const [damages, setDamages] = useState('');
     const [condition, setCondition] = useState('');
     const [status, setStatus] = useState('');
     const [comments, setComments] = useState('');
+    const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState('');
+
+    async function handleApprove() {
+        setSaveError('');
+        if (!carId || !status) {
+            setSaveError('Please select a Vehicle and Status.');
+            return;
+        }
+        setSaving(true);
+        try {
+            const { error } = await supabase.from('inspection').insert({
+                car_id: carId,
+                inspected_by: inspectedBy,
+                status: (status || 'pending').toLowerCase(),
+                damages,
+                comments,
+            });
+            if (error) { setSaveError(error.message); return; }
+            onApprove();
+        } catch (err: any) {
+            setSaveError(err?.message || 'Unexpected error');
+        } finally {
+            setSaving(false);
+        }
+    }
 
 
     const inputStyle = "w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all";
@@ -1776,7 +1912,7 @@ function AddInspectionModal({ onClose, onReject, onApprove }: { onClose: () => v
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose}></div>
+            <div className="absolute inset-0 bg-black/60" onClick={onClose}></div>
             <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-xl overflow-hidden animate-[fadeInScale_0.3s_ease-out]">
                 {/* Header */}
                 <div className="px-8 py-6 flex items-center justify-between border-b border-gray-100">
@@ -1795,7 +1931,12 @@ function AddInspectionModal({ onClose, onReject, onApprove }: { onClose: () => v
                     <div className="grid grid-cols-2 gap-5">
                         <div>
                             <label className={labelStyle}>Vehicle</label>
-                            <input type="text" placeholder="Toyota Vios - ABC 1234" value={vehicle} onChange={e => setVehicle(e.target.value)} className={inputStyle} />
+                            <select value={carId} onChange={e => setCarId(e.target.value)} className={inputStyle}>
+                                <option value="">Select vehicle</option>
+                                {vehicles.map(v => (
+                                    <option key={v.id} value={v.id}>{v.brand} {v.model} - {v.licensePlate}</option>
+                                ))}
+                            </select>
                         </div>
                         <div>
                             <label className={labelStyle}>Inspection Date</label>
@@ -1870,6 +2011,10 @@ function AddInspectionModal({ onClose, onReject, onApprove }: { onClose: () => v
                 </div>
 
 
+                {saveError && (
+                    <div className="mx-8 mb-2 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{saveError}</div>
+                )}
+
                 {/* Footer */}
                 <div className="px-8 py-6 bg-white border-t border-gray-100 flex justify-end gap-3">
                     <button
@@ -1879,10 +2024,11 @@ function AddInspectionModal({ onClose, onReject, onApprove }: { onClose: () => v
                         Reject
                     </button>
                     <button
-                        onClick={onApprove}
-                        className="px-6 py-2.5 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-sm"
+                        onClick={handleApprove}
+                        disabled={saving || !carId}
+                        className="px-6 py-2.5 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-sm disabled:opacity-50"
                     >
-                        Approve
+                        {saving ? 'Saving...' : 'Approve'}
                     </button>
                 </div>
             </div>

@@ -5,11 +5,12 @@ import { FaCalendarAlt, FaChartLine, FaCheckCircle, FaTimes, FaExclamationTriang
 import RoleGuard from '../../components/dashboard/RoleGuard';
 import { supabase } from '../../lib/supabase';
 
-type BookingStatus = 'Pending' | 'Active' | 'Completed' | 'Cancelled';
+type BookingStatus = 'Pending' | 'Active' | 'Completed' | 'Cancelled' | 'Rejected';
 type FilterTab = 'All' | BookingStatus;
 
 interface Booking {
     id: string;
+    reservation_id: string;
     customer: string;
     role: string;
     vehicle: string;
@@ -34,6 +35,7 @@ const STATUS_STYLES: Record<BookingStatus, string> = {
     Active: 'bg-blue-100 text-blue-700 border-blue-200',
     Completed: 'bg-green-100 text-green-700 border-green-200',
     Cancelled: 'bg-red-100 text-red-700 border-red-200',
+    Rejected: 'bg-red-100 text-red-700 border-red-200',
 };
 
 export default function BookingsPage() {
@@ -45,61 +47,93 @@ export default function BookingsPage() {
     const [bookings, setBookings] = useState<Booking[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
-    const filters: FilterTab[] = ['All', 'Pending', 'Active', 'Completed', 'Cancelled'];
+    const filters: FilterTab[] = ['All', 'Pending', 'Active', 'Completed', 'Cancelled', 'Rejected'];
+
+    async function fetchBookings() {
+        setIsLoading(true);
+        const { data, error } = await supabase
+            .from('reservations')
+            .select(`
+                reservation_id,
+                reference_code,
+                rental_price,
+                status,
+                start_date,
+                end_date,
+                start_time,
+                end_time,
+                pickup_location,
+                users ( first_name, last_name ),
+                car ( brand, model )
+            `)
+            .order('created_at', { ascending: false });
+
+        if (error) {
+            console.error('fetchBookings error:', error.message);
+        } else if (data) {
+            const capitalizeStatus = (s: string): BookingStatus => {
+                const map: Record<string, BookingStatus> = { pending: 'Pending', active: 'Active', completed: 'Completed', cancelled: 'Cancelled', rejected: 'Rejected' };
+                return map[s?.toLowerCase()] ?? 'Pending';
+            };
+            setBookings(data.map((r: any) => {
+                const customerName = r.users
+                    ? `${r.users.first_name ?? ''} ${r.users.last_name ?? ''}`.trim()
+                    : 'Unknown';
+                const vehicleName = r.car
+                    ? `${r.car.brand} ${r.car.model}`
+                    : 'Unknown';
+                return {
+                    id: r.reference_code ?? r.reservation_id?.slice(0, 8).toUpperCase(),
+                    reservation_id: r.reservation_id,
+                    customer: customerName,
+                    role: 'Renter',
+                    vehicle: vehicleName,
+                    startDate: r.start_date ?? '',
+                    endDate: r.end_date ?? '',
+                    amount: r.rental_price != null ? `₱${Number(r.rental_price).toLocaleString()}` : '₱0',
+                    status: capitalizeStatus(r.status),
+                    startTime: r.start_time ?? undefined,
+                    endTime: r.end_time ?? undefined,
+                    pickUpLocation: r.pickup_location ?? undefined,
+                };
+            }));
+        }
+        setIsLoading(false);
+    }
 
     useEffect(() => {
-        async function fetchBookings() {
-            setIsLoading(true);
-            const { data, error } = await supabase
-                .from('reservations')
-                .select(`
-                    reservation_id,
-                    reference_code,
-                    rental_price,
-                    status,
-                    start_date,
-                    end_date,
-                    start_time,
-                    end_time,
-                    pickup_location,
-                    users ( first_name, last_name ),
-                    car ( brand, model )
-                `)
-                .order('created_at', { ascending: false });
-
-            if (error) {
-                console.error('fetchBookings error:', error.message);
-            } else if (data) {
-                const capitalizeStatus = (s: string): BookingStatus => {
-                    const map: Record<string, BookingStatus> = { pending: 'Pending', active: 'Active', completed: 'Completed', cancelled: 'Cancelled' };
-                    return map[s?.toLowerCase()] ?? 'Pending';
-                };
-                setBookings(data.map((r: any) => {
-                    const customerName = r.users
-                        ? `${r.users.first_name ?? ''} ${r.users.last_name ?? ''}`.trim()
-                        : 'Unknown';
-                    const vehicleName = r.car
-                        ? `${r.car.brand} ${r.car.model}`
-                        : 'Unknown';
-                    return {
-                        id: r.reference_code ?? r.reservation_id?.slice(0, 8).toUpperCase(),
-                        customer: customerName,
-                        role: 'Renter',
-                        vehicle: vehicleName,
-                        startDate: r.start_date ?? '',
-                        endDate: r.end_date ?? '',
-                        amount: r.rental_price != null ? `₱${Number(r.rental_price).toLocaleString()}` : '₱0',
-                        status: capitalizeStatus(r.status),
-                        startTime: r.start_time ?? undefined,
-                        endTime: r.end_time ?? undefined,
-                        pickUpLocation: r.pickup_location ?? undefined,
-                    };
-                }));
-            }
-            setIsLoading(false);
-        }
         fetchBookings();
     }, []);
+
+    async function handleApprove(booking: Booking) {
+        const { error } = await supabase
+            .from('reservations')
+            .update({ status: 'active' })
+            .eq('reservation_id', booking.reservation_id);
+
+        if (error) {
+            console.error('Approve error:', error.message);
+            showSuccess(`Failed to approve booking ${booking.id}`);
+            return;
+        }
+        showSuccess(`Booking ${booking.id} approved successfully`);
+        fetchBookings();
+    }
+
+    async function handleReject(booking: Booking, _reason: string) {
+        const { error } = await supabase
+            .from('reservations')
+            .update({ status: 'rejected' })
+            .eq('reservation_id', booking.reservation_id);
+
+        if (error) {
+            console.error('Reject error:', error.message);
+            showSuccess(`Failed to reject booking ${booking.id}`);
+            return;
+        }
+        showSuccess(`Booking ${booking.id} has been rejected`);
+        fetchBookings();
+    }
 
     const bookingStats = useMemo(() => ({
         totalBookings: bookings.length,
@@ -252,10 +286,9 @@ export default function BookingsPage() {
                     booking={rejectBooking}
                     onClose={() => setRejectBooking(null)}
                     onCancel={() => { setRejectBooking(null); setViewBooking(rejectBooking); }}
-                    onConfirm={() => {
-                        const id = rejectBooking.id;
+                    onConfirm={(reason: string) => {
+                        handleReject(rejectBooking, reason);
                         setRejectBooking(null);
-                        showSuccess(`Booking ${id} has been rejected`);
                     }}
                 />
             )}
@@ -267,9 +300,8 @@ export default function BookingsPage() {
                     onClose={() => setApproveBooking(null)}
                     onCancel={() => { setApproveBooking(null); setViewBooking(approveBooking); }}
                     onConfirm={() => {
-                        const id = approveBooking.id;
+                        handleApprove(approveBooking);
                         setApproveBooking(null);
-                        showSuccess(`Booking ${id} approved successfully`);
                     }}
                 />
             )}
@@ -307,6 +339,7 @@ function ViewReservationModal({ booking, onClose, onReject, onApprove }: {
         Active: 'bg-blue-500 text-white',
         Completed: 'bg-green-500 text-white',
         Cancelled: 'bg-red-500 text-white',
+        Rejected: 'bg-red-500 text-white',
     };
 
     return (
@@ -494,7 +527,7 @@ function RejectReservationModal({ booking, onClose, onCancel, onConfirm }: {
     booking: Booking;
     onClose: () => void;
     onCancel: () => void;
-    onConfirm: () => void;
+    onConfirm: (reason: string) => void;
 }) {
     const [reason, setReason] = useState('');
 
@@ -539,8 +572,9 @@ function RejectReservationModal({ booking, onClose, onCancel, onConfirm }: {
                         Cancel
                     </button>
                     <button
-                        onClick={onConfirm}
-                        className="px-5 py-2 bg-gray-900 text-white text-sm font-bold rounded-lg hover:bg-gray-800 transition-colors"
+                        onClick={() => onConfirm(reason)}
+                        className="px-5 py-2 bg-gray-900 text-white text-sm font-bold rounded-lg hover:bg-gray-800 transition-colors disabled:opacity-50"
+                        disabled={!reason.trim()}
                     >
                         Confirm
                     </button>

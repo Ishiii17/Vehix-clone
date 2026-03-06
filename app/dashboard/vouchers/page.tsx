@@ -65,45 +65,114 @@ export default function VouchersPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [vouchers, setVouchers] = useState<Voucher[]>([]);
 
-    useEffect(() => {
-        async function fetchVouchers() {
-            setIsLoading(true);
-            const { data, error } = await supabase
-                .from('vouchers')
-                .select('voucher_id, voucher_code, discount_type, discount_value, valid_from, valid_until, max_uses, times_used, status')
-                .order('valid_until', { ascending: false });
-            if (error) {
-                console.error('fetchVouchers error:', error.message);
-            } else if (data) {
-                const formatDiscount = (type: string, value: number) => {
-                    if (type === 'percentage') return `${value}% Off`;
-                    return `₱${Number(value).toLocaleString()} Off`;
-                };
-                const formatDate = (d: string) => {
-                    if (!d) return '';
-                    return new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-                };
-                const mapStatus = (s: string): 'Active' | 'Expired' | 'Disabled' => {
-                    if (s === 'active') return 'Active';
-                    if (s === 'expired') return 'Expired';
-                    return 'Disabled';
-                };
-                setVouchers(data.map((v: any) => ({
-                    id: v.voucher_id,
-                    code: v.voucher_code ?? '',
-                    discount: formatDiscount(v.discount_type, Number(v.discount_value)),
-                    validFrom: formatDate(v.valid_from),
-                    validUntil: formatDate(v.valid_until),
-                    limit: v.max_uses ?? 0,
-                    used: v.times_used ?? 0,
-                    status: mapStatus(v.status ?? ''),
-                    redemptionHistory: [],
-                })));
-            }
-            setIsLoading(false);
+    async function fetchVouchers() {
+        setIsLoading(true);
+        const { data, error } = await supabase
+            .from('vouchers')
+            .select('voucher_id, voucher_code, discount_type, discount_value, valid_from, valid_until, max_uses, times_used, status')
+            .order('valid_until', { ascending: false });
+        if (error) {
+            console.error('fetchVouchers error:', error.message);
+        } else if (data) {
+            const formatDiscount = (type: string, value: number) => {
+                if (type === 'percentage') return `${value}% Off`;
+                return `₱${Number(value).toLocaleString()} Off`;
+            };
+            const formatDate = (d: string) => {
+                if (!d) return '';
+                return new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+            };
+            const mapStatus = (s: string): 'Active' | 'Expired' | 'Disabled' => {
+                if (s === 'active') return 'Active';
+                if (s === 'expired') return 'Expired';
+                return 'Disabled';
+            };
+            setVouchers(data.map((v: any) => ({
+                id: v.voucher_id,
+                code: v.voucher_code ?? '',
+                discount: formatDiscount(v.discount_type, Number(v.discount_value)),
+                validFrom: formatDate(v.valid_from),
+                validUntil: formatDate(v.valid_until),
+                limit: v.max_uses ?? 0,
+                used: v.times_used ?? 0,
+                status: mapStatus(v.status ?? ''),
+                redemptionHistory: [],
+            })));
         }
+        setIsLoading(false);
+    }
+
+    useEffect(() => {
         fetchVouchers();
     }, []);
+
+    const [saveError, setSaveError] = useState('');
+    const [isSaving, setIsSaving] = useState(false);
+
+    async function handleCreateVoucher() {
+        setSaveError('');
+        setIsSaving(true);
+        try {
+            const payload = {
+                voucher_code: formData.promoCode.trim().toUpperCase(),
+                discount_type: formData.discountType,
+                discount_value: Number(formData.discountValue),
+                valid_from: formData.startsOn || null,
+                valid_until: formData.endsOn || null,
+                max_uses: Number(formData.maxUses) || 0,
+                times_used: 0,
+                status: 'active',
+            };
+            console.log('Insert payload:', payload);
+            const { error } = await supabase.from('vouchers').insert(payload);
+            if (error) {
+                console.error('Create voucher error:', error);
+                setSaveError(error.message);
+                return;
+            }
+            setIsModalOpen(false);
+            setFormData({ promoCode: '', discountType: 'percentage', discountValue: '', minRentalDuration: '3 days', carType: 'Sedan', startsOn: '', endsOn: '', maxUses: '' });
+            fetchVouchers();
+        } catch (err: any) {
+            console.error('Create voucher exception:', err);
+            setSaveError(err?.message || 'Unexpected error');
+        } finally {
+            setIsSaving(false);
+        }
+    }
+
+    async function handleEditVoucher(form: HTMLFormElement) {
+        if (!editVoucherModal) return;
+        const fd = new FormData(form);
+        const discountType = fd.get('editDiscountType') as string;
+        const { error } = await supabase.from('vouchers').update({
+            voucher_code: (fd.get('editCode') as string).trim().toUpperCase(),
+            discount_type: discountType,
+            discount_value: Number(fd.get('editDiscountValue')),
+            valid_from: fd.get('editStartsOn') as string,
+            valid_until: fd.get('editEndsOn') as string,
+            max_uses: Number(fd.get('editMaxUses')),
+        }).eq('voucher_id', editVoucherModal.id);
+        if (error) {
+            console.error('Edit voucher error:', error.message);
+            return;
+        }
+        setEditVoucherModal(null);
+        fetchVouchers();
+    }
+
+    async function handleToggleVoucher() {
+        if (!confirmationModal) return;
+        const newStatus = confirmationModal.action === 'activate' ? 'active' : 'disabled';
+        const { error } = await supabase.from('vouchers').update({ status: newStatus }).eq('voucher_id', confirmationModal.voucher.id);
+        if (error) {
+            console.error('Toggle voucher error:', error.message);
+            return;
+        }
+        setConfirmationModal(null);
+        setViewVoucherModal(null);
+        fetchVouchers();
+    }
 
 
     const { totalPromotions, activePromotions, expiredPromotions, disabledPromotions } = useMemo(() =>
@@ -153,7 +222,7 @@ export default function VouchersPage() {
                         <p className="text-sm text-gray-600">Manage and track all promotional vouchers</p>
                     </div>
                     <button 
-                        onClick={() => setIsModalOpen(true)}
+                        onClick={() => { setSaveError(''); setIsSaving(false); setIsModalOpen(true); }}
                         className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold px-6 py-3 rounded-xl transition-all duration-300 flex items-center gap-2 shadow-lg hover:shadow-xl hover:scale-105 group cursor-pointer"
                     >
                         <span className="text-l group-hover:rotate-90 transition-transform duration-300">+</span>
@@ -249,7 +318,7 @@ export default function VouchersPage() {
             {/* Create Voucher Modal */}
             {isModalOpen && (
                 <div 
-                    className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in"
+                    className="fixed inset-0 bg-black/60  flex items-center justify-center z-50 p-4 animate-fade-in"
                     onClick={() => setIsModalOpen(false)}
                 >
                     <div 
@@ -500,6 +569,13 @@ export default function VouchersPage() {
                             </div>
                         </div>
 
+                        {/* Error Message */}
+                        {saveError && (
+                            <div className="mx-6 mb-2 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+                                {saveError}
+                            </div>
+                        )}
+
                         {/* Modal Footer - Fixed */}
                         <div className="flex-shrink-0 bg-gradient-to-r from-gray-50 to-slate-50 px-6 py-5 border-t-2 border-gray-200 flex gap-3 rounded-b-2xl shadow-lg">
                             <button
@@ -509,14 +585,11 @@ export default function VouchersPage() {
                                 Cancel
                             </button>
                             <button
-                                onClick={() => {
-                                    // Handle form submission here
-                                    console.log('Form data:', formData);
-                                    setIsModalOpen(false);
-                                }}
-                                className="flex-1 px-6 py-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl transition-all duration-200 shadow-lg hover:shadow-xl hover:scale-[1.02] cursor-pointer"
+                                onClick={handleCreateVoucher}
+                                disabled={isSaving}
+                                className="flex-1 px-6 py-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl transition-all duration-200 shadow-lg hover:shadow-xl hover:scale-[1.02] cursor-pointer disabled:opacity-50"
                             >
-                                ✓ Create Promo Code
+                                {isSaving ? 'Creating...' : '✓ Create Promo Code'}
                             </button>
                         </div>
                     </div>
@@ -526,7 +599,7 @@ export default function VouchersPage() {
             {/* View Voucher Details Modal */}
             {viewVoucherModal && (
                 <div 
-                    className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in"
+                    className="fixed inset-0 bg-black/60  flex items-center justify-center z-50 p-4 animate-fade-in"
                     onClick={() => setViewVoucherModal(null)}
                 >
                     <div 
@@ -672,7 +745,7 @@ export default function VouchersPage() {
             {/* Edit Voucher Modal */}
             {editVoucherModal && (
                 <div 
-                    className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in"
+                    className="fixed inset-0 bg-black/60  flex items-center justify-center z-50 p-4 animate-fade-in"
                     onClick={() => setEditVoucherModal(null)}
                 >
                     <div 
@@ -702,14 +775,14 @@ export default function VouchersPage() {
                         </div>
 
                         {/* Modal Body - Scrollable */}
-                        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
+                        <form id="editVoucherForm" onSubmit={(e) => { e.preventDefault(); handleEditVoucher(e.currentTarget); }} className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
                             {/* Section 1: Basic Information */}
                             <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl p-5 border border-blue-100">
                                 <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
                                     <span className="text-xl">📝</span>
                                     Basic Information
                                 </h3>
-                                
+
                                 {/* Promo Code */}
                                 <div>
                                     <label className="block text-sm font-bold text-gray-900 mb-2">
@@ -717,6 +790,7 @@ export default function VouchersPage() {
                                     </label>
                                     <input
                                         type="text"
+                                        name="editCode"
                                         defaultValue={editVoucherModal.code}
                                         placeholder="e.g., SUMMER20, NEWYEAR2025"
                                         className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 text-gray-900 placeholder-gray-400 font-mono font-semibold"
@@ -743,6 +817,7 @@ export default function VouchersPage() {
                                             <input
                                                 type="radio"
                                                 name="editDiscountType"
+                                                value="percentage"
                                                 defaultChecked={editVoucherModal.discount.includes('%')}
                                                 className="w-5 h-5 text-blue-600 cursor-pointer"
                                             />
@@ -755,6 +830,7 @@ export default function VouchersPage() {
                                             <input
                                                 type="radio"
                                                 name="editDiscountType"
+                                                value="fixed"
                                                 defaultChecked={editVoucherModal.discount.includes('₱')}
                                                 className="w-5 h-5 text-blue-600 cursor-pointer"
                                             />
@@ -777,6 +853,7 @@ export default function VouchersPage() {
                                         </span>
                                         <input
                                             type="number"
+                                            name="editDiscountValue"
                                             defaultValue={editVoucherModal.discount.replace(/[^0-9]/g, '')}
                                             placeholder="20"
                                             className="w-full pl-10 pr-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 text-gray-900 placeholder-gray-400"
@@ -806,6 +883,7 @@ export default function VouchersPage() {
                                             </label>
                                             <input
                                                 type="date"
+                                                name="editStartsOn"
                                                 className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 text-gray-900 cursor-pointer"
                                                 required
                                             />
@@ -816,6 +894,7 @@ export default function VouchersPage() {
                                             </label>
                                             <input
                                                 type="date"
+                                                name="editEndsOn"
                                                 className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 text-gray-900 cursor-pointer"
                                                 required
                                             />
@@ -832,6 +911,7 @@ export default function VouchersPage() {
                                     </label>
                                     <input
                                         type="number"
+                                        name="editMaxUses"
                                         defaultValue={editVoucherModal.limit}
                                         placeholder="10"
                                         min="1"
@@ -841,7 +921,7 @@ export default function VouchersPage() {
                                     <p className="text-xs text-gray-600 mt-1">💡 Total number of times this promo can be used</p>
                                 </div>
                             </div>
-                        </div>
+                        </form>
 
                         {/* Modal Footer */}
                         <div className="flex-shrink-0 bg-gradient-to-r from-gray-50 to-slate-50 px-6 py-4 border-t-2 border-gray-200 flex gap-3 rounded-b-2xl shadow-lg">
@@ -852,11 +932,8 @@ export default function VouchersPage() {
                                 Cancel
                             </button>
                             <button
-                                onClick={() => {
-                                    // Handle form submission here
-                                    console.log('Update voucher:', editVoucherModal);
-                                    setEditVoucherModal(null);
-                                }}
+                                type="submit"
+                                form="editVoucherForm"
                                 className="flex-1 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl transition-all duration-200 shadow-lg hover:shadow-xl hover:scale-[1.02] cursor-pointer text-sm"
                             >
                                 Update
@@ -869,7 +946,7 @@ export default function VouchersPage() {
             {/* Confirmation Modal */}
             {confirmationModal && (
                 <div 
-                    className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[60] p-4 animate-fade-in"
+                    className="fixed inset-0 bg-black/60  flex items-center justify-center z-[60] p-4 animate-fade-in"
                     onClick={() => setConfirmationModal(null)}
                 >
                     <div 
@@ -930,11 +1007,7 @@ export default function VouchersPage() {
                                 Cancel
                             </button>
                             <button
-                                onClick={() => {
-                                    console.log(`${confirmationModal.action} voucher:`, confirmationModal.voucher);
-                                    setConfirmationModal(null);
-                                    setViewVoucherModal(null);
-                                }}
+                                onClick={handleToggleVoucher}
                                 className={`flex-1 px-4 py-2 font-semibold rounded-lg transition-all duration-200 shadow-md hover:shadow-lg hover:scale-105 cursor-pointer text-sm ${
                                     confirmationModal.action === 'activate'
                                         ? 'bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white'

@@ -15,7 +15,7 @@ export default function CheckoutPage() {
 
     // Voucher
     const [voucherCode, setVoucherCode] = useState('');
-    const [appliedVoucher, setAppliedVoucher] = useState<{ code: string; discount_type: string; discount_value: number } | null>(null);
+    const [appliedVoucher, setAppliedVoucher] = useState<{ voucher_id: string; code: string; discount_type: string; discount_value: number; times_used: number } | null>(null);
     const [voucherError, setVoucherError] = useState('');
 
     // Submit state
@@ -100,9 +100,11 @@ export default function CheckoutPage() {
         }
 
         setAppliedVoucher({
+            voucher_id: data.voucher_id,
             code: data.voucher_code,
             discount_type: data.discount_type,
             discount_value: data.discount_value,
+            times_used: data.times_used,
         });
     };
 
@@ -120,19 +122,38 @@ export default function CheckoutPage() {
         setSubmitError('');
 
         try {
-            const reservations = items.map(item => ({
-                car_id: item.car.car_id,
-                user_id: user.id,
-                rental_price: item.car.rate_per_day * getRentalDays(item.startDate, item.endDate),
-                status: 'pending',
-                start_date: item.startDate,
-                end_date: item.endDate,
-                pickup_location: item.pickupLocation,
-            }));
+            // Calculate per-car prices, applying voucher discount proportionally
+            const subtotal = costBreakdown.subtotal;
+            const discount = costBreakdown.discount;
+
+            const reservations = items.map(item => {
+                const fullPrice = item.car.rate_per_day * getRentalDays(item.startDate, item.endDate);
+                // Distribute discount proportionally across cars
+                const carDiscount = subtotal > 0 ? Math.round(discount * (fullPrice / subtotal)) : 0;
+                const discountedPrice = Math.max(fullPrice - carDiscount, 0);
+
+                return {
+                    car_id: item.car.car_id,
+                    user_id: user.id,
+                    rental_price: discountedPrice,
+                    status: 'pending',
+                    start_date: item.startDate,
+                    end_date: item.endDate,
+                    pickup_location: item.pickupLocation,
+                };
+            });
 
             const { error } = await supabase.from('reservations').insert(reservations);
 
             if (error) throw error;
+
+            // Increment voucher times_used if a voucher was applied
+            if (appliedVoucher) {
+                await supabase
+                    .from('vouchers')
+                    .update({ times_used: appliedVoucher.times_used + 1 })
+                    .eq('voucher_id', appliedVoucher.voucher_id);
+            }
 
             clearCart();
             setShowSuccess(true);
