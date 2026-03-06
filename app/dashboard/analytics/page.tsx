@@ -18,26 +18,6 @@ const peso = (n: number) => `₱${n.toLocaleString()}`;
 
 // ─── Date Range Utilities ───────────────────────────────────
 
-function getRangeMultiplier(range: DateRangeValue): number {
-  if (range.key === 'custom' && range.startDate && range.endDate) {
-    const diffTime = Math.abs(range.endDate.getTime() - range.startDate.getTime());
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-    return diffDays / 30;
-  }
-
-  switch (range.key) {
-    case 'today': return 0.033;
-    case 'yesterday': return 0.033;
-    case 'this_week': return 0.25;
-    case 'last_7': return 0.25;
-    case 'this_month': return 1;
-    case 'last_month': return 0.87;
-    case 'last_30': return 1;
-    case 'this_year': return 12;
-    default: return 1;
-  }
-}
-
 function getDateRangeLabel(range: DateRangeValue): string {
   if (range.key === 'custom') return range.label;
 
@@ -151,11 +131,6 @@ function getChartDataForRange(range: DateRangeValue, trends: ChartTrends): {
     maxIncome: Math.max(...data.map(d => Number(d.income)), 1) + 50000,
     maxBookings: Math.max(...data.map(d => Number(d.bookings)), 1) + 4,
   };
-}
-
-/** Scales a number value according to the selected date range */
-function scaleValue(value: number, range: DateRangeValue): number {
-  return Math.round(value * getRangeMultiplier(range));
 }
 
 // ─── Shared Components ──────────────────────────────────────
@@ -350,12 +325,40 @@ export default function AnalyticsPage() {
     endDate: new Date()
   });
 
-  const [kpiStats, setKpiStats] = useState({
-    totalBookings: 0,
-    totalRevenue: 0,
-    activeFleet: 0,
-    totalVehicles: 0,
-  });
+  type RawRes = { reservation_id: string; car_id: string | null; user_id: string | null; status: string | null; rental_price: number | null; start_date: string | null; end_date: string | null; created_at: string | null };
+  const [rawReservations, setRawReservations] = useState<RawRes[]>([]);
+  const [totalVehicles, setTotalVehicles] = useState(0);
+  const [activeFleet, setActiveFleet] = useState(0);
+
+  const kpiStats = useMemo(() => {
+    const now = new Date();
+    const filtered = rawReservations.filter(r => {
+      if (!r.start_date) return false;
+      const d = new Date(r.start_date);
+      const key = dateRange.key;
+      if (key === 'custom') {
+        return dateRange.startDate && dateRange.endDate && d >= dateRange.startDate && d <= dateRange.endDate;
+      }
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      switch (key) {
+        case 'today': return d >= today;
+        case 'yesterday': { const y = new Date(today); y.setDate(y.getDate() - 1); return d >= y && d < today; }
+        case 'this_week': { const s = new Date(today); s.setDate(s.getDate() - (s.getDay() === 0 ? 6 : s.getDay() - 1)); return d >= s; }
+        case 'last_7': { const s = new Date(today); s.setDate(s.getDate() - 7); return d >= s; }
+        case 'this_month': return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+        case 'last_month': { const lm = now.getMonth() === 0 ? 11 : now.getMonth() - 1; const ly = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear(); return d.getMonth() === lm && d.getFullYear() === ly; }
+        case 'last_30': { const s = new Date(today); s.setDate(s.getDate() - 30); return d >= s; }
+        case 'this_year': return d.getFullYear() === now.getFullYear();
+        default: return true;
+      }
+    });
+    return {
+      totalBookings: filtered.length,
+      totalRevenue: filtered.reduce((s, r) => s + Number(r.rental_price ?? 0), 0),
+      activeFleet,
+      totalVehicles,
+    };
+  }, [rawReservations, dateRange, activeFleet, totalVehicles]);
   const [trends, setTrends] = useState<ChartTrends>(EMPTY_TRENDS);
   const [bookingStatus, setBookingStatus] = useState<BookingStatusItem[]>([]);
   const [topVehicles, setTopVehicles] = useState<TopVehicleItem[]>([]);
@@ -393,25 +396,22 @@ export default function AnalyticsPage() {
         supabase.from('vouchers').select('voucher_id, discount_type, discount_value, times_used, max_uses, status').order('times_used', { ascending: false }).limit(10),
       ]);
 
-      type RawRes = { reservation_id: string; car_id: string | null; user_id: string | null; status: string | null; rental_price: number | null; start_date: string | null; end_date: string | null; created_at: string | null };
+      type FetchRawRes = RawRes;
       type RawCar = { car_id: string; brand: string | null; model: string | null; plate_number: string | null; status: string | null; current_mileage: number | null };
       type RawInsp = { car_id: string | null; damages: string | null; status: string | null; damage_cost: number | null; is_damage: boolean | null; car: { brand: string | null; model: string | null; plate_number: string | null } | { brand: string | null; model: string | null; plate_number: string | null }[] | null };
       type RawFeedback = { rating: number | null; message: string | null; date_posted: string | null; users: { first_name: string | null; last_name: string | null } | { first_name: string | null; last_name: string | null }[] | null; car: { brand: string | null; model: string | null } | { brand: string | null; model: string | null }[] | null };
       type RawVoucher = { voucher_id: string; discount_type: string | null; discount_value: number | null; times_used: number | null; max_uses: number | null; status: string | null };
 
-      const reservations = (reservationsRes.data ?? []) as RawRes[];
+      const reservations = (reservationsRes.data ?? []) as FetchRawRes[];
       const cars = (carsRes.data ?? []) as RawCar[];
       const inspections = (inspRes.data ?? []) as RawInsp[];
       const feedbackData = (feedbackRes.data ?? []) as RawFeedback[];
       const voucherData = (vouchersRes.data ?? []) as RawVoucher[];
 
-      // ─── KPI stats ───────────────────────────────────────────
-      setKpiStats({
-        totalBookings: reservations.length,
-        totalRevenue: reservations.reduce((s, r) => s + Number(r.rental_price ?? 0), 0),
-        activeFleet: cars.filter(c => c.status === 'available').length,
-        totalVehicles: cars.length,
-      });
+      // ─── Store raw data for date-filtered KPIs ────────────────
+      setRawReservations(reservations);
+      setActiveFleet(cars.filter(c => c.status === 'available').length);
+      setTotalVehicles(cars.length);
 
       // ─── BOOKING_STATUS ──────────────────────────────────────
       const sc = { Active: 0, Completed: 0, Upcoming: 0, Cancelled: 0 };
