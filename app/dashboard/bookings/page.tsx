@@ -75,7 +75,20 @@ export default function BookingsPage() {
                 const map: Record<string, BookingStatus> = { pending: 'Pending', active: 'Active', completed: 'Completed', cancelled: 'Cancelled', rejected: 'Rejected' };
                 return map[s?.toLowerCase()] ?? 'Pending';
             };
-            setBookings(data.map((r: any) => {
+            interface BookingRow {
+                reservation_id: string;
+                reference_code: string | null;
+                rental_price: number | null;
+                status: string | null;
+                start_date: string | null;
+                end_date: string | null;
+                start_time: string | null;
+                end_time: string | null;
+                pickup_location: string | null;
+                users: { first_name: string | null; last_name: string | null } | null;
+                car: { brand: string; model: string } | null;
+            }
+            setBookings((data as unknown as BookingRow[]).map(r => {
                 const customerName = r.users
                     ? `${r.users.first_name ?? ''} ${r.users.last_name ?? ''}`.trim()
                     : 'Unknown';
@@ -91,7 +104,7 @@ export default function BookingsPage() {
                     startDate: r.start_date ?? '',
                     endDate: r.end_date ?? '',
                     amount: r.rental_price != null ? `₱${Number(r.rental_price).toLocaleString()}` : '₱0',
-                    status: capitalizeStatus(r.status),
+                    status: capitalizeStatus(r.status ?? 'pending'),
                     startTime: r.start_time ?? undefined,
                     endTime: r.end_time ?? undefined,
                     pickUpLocation: r.pickup_location ?? undefined,
@@ -102,7 +115,8 @@ export default function BookingsPage() {
     }
 
     useEffect(() => {
-        fetchBookings();
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        void fetchBookings();
     }, []);
 
     async function handleApprove(booking: Booking) {

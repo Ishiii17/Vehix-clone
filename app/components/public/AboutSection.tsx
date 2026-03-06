@@ -130,7 +130,7 @@ const faqs = [
     },
     {
         question: 'What identification is required to rent?',
-        answer: 'Two valid government-issued IDs are required. For foreigners, provide a passport and a driver’s license.'
+        answer: 'Two valid government-issued IDs are required. For foreigners, provide a passport and a driver&rsquo;s license.'
     },
     {
         question: 'Do you accept online payments / credit card payments?',
@@ -138,7 +138,7 @@ const faqs = [
     },
     {
         question: 'What are the rental duration rules?',
-        answer: 'Standard rental charge is per 24 hours (minimum 1 day). Sometimes half-day pricing is available; on busy days (e.g., weekends) a minimum of 1.5 days may apply. If rental terms can’t be agreed on, the booking won’t proceed.'
+        answer: 'Standard rental charge is per 24 hours (minimum 1 day). Sometimes half-day pricing is available; on busy days (e.g., weekends) a minimum of 1.5 days may apply. If rental terms can&rsquo;t be agreed on, the booking won&rsquo;t proceed.'
     },
     {
         question: 'Can I cancel or reschedule my booking?',

@@ -1,97 +1,18 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { FaUser, FaEnvelope, FaPhone, FaMapMarkerAlt, FaCalendar, FaEdit, FaCar, FaTicketAlt, FaClipboardCheck, FaTimes, FaCheck, FaUpload, FaIdCard, FaFileAlt, FaChevronLeft, FaChevronRight, FaEye, FaEyeSlash, FaSearch, FaFilter, FaSpinner } from 'react-icons/fa';
+import { FaUser, FaEnvelope, FaPhone, FaMapMarkerAlt, FaCalendar, FaEdit, FaCar, FaTicketAlt, FaClipboardCheck, FaCheck, FaUpload, FaIdCard, FaFileAlt, FaChevronLeft, FaChevronRight, FaEye, FaSearch, FaFilter, FaSpinner } from 'react-icons/fa';
 import { supabase } from '../../lib/supabase';
 import { useAuthState } from '../../contexts/AuthContext';
 
-type VoucherItem = {
-    code: string;
-    discount: string;
-    description: string;
-    validUntil: string;
-    used: boolean;
-};
+import {
+    VoucherItem, InspectionHistoryItem, BookingHistoryItem, DocumentItem,
+    STATUS_STYLES, formatDate, validateEmail, validatePhone, calculatePasswordStrength,
+} from './types';
 
-type InspectionHistoryItem = {
-    date: string;
-    vehicle: string;
-    bookingId: string;
-    status: string;
-    notes: string;
-};
-
-
-// ─── Status Styles ───────────────────────────────────────────
-
-const STATUS_STYLES: Record<string, string> = {
-    completed: 'bg-gray-100 text-gray-700 border-gray-200',
-    active: 'bg-green-100 text-green-700 border-green-200',
-    upcoming: 'bg-blue-100 text-blue-700 border-blue-200',
-    cancelled: 'bg-red-100 text-red-700 border-red-200',
-    passed: 'bg-green-100 text-green-700 border-green-200',
-    failed: 'bg-red-100 text-red-700 border-red-200',
-    verified: 'bg-green-100 text-green-700 border-green-200',
-    pending: 'bg-yellow-100 text-yellow-700 border-yellow-200',
-    expired: 'bg-red-100 text-red-700 border-red-200',
-    not_uploaded: 'bg-gray-100 text-gray-500 border-gray-200',
-};
-
-// ─── Helper Functions ────────────────────────────────────────
-
-const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    const options: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' };
-    return date.toLocaleDateString('en-US', options);
-};
-
-const validateEmail = (email: string) => {
-    const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return regex.test(email);
-};
-
-const validatePhone = (phone: string) => {
-    const regex = /^[\+]?[(]?[0-9]{3}[)]?[-\s\.]?[0-9]{3}[-\s\.]?[0-9]{4,6}$/;
-    return regex.test(phone.replace(/\s/g, ''));
-};
-
-const calculatePasswordStrength = (password: string): { strength: number; label: string; color: string } => {
-    let strength = 0;
-    if (password.length >= 8) strength++;
-    if (password.length >= 12) strength++;
-    if (/[a-z]/.test(password) && /[A-Z]/.test(password)) strength++;
-    if (/[0-9]/.test(password)) strength++;
-    if (/[^a-zA-Z0-9]/.test(password)) strength++;
-
-    if (strength <= 2) return { strength: 33, label: 'Weak', color: 'bg-red-500' };
-    if (strength <= 3) return { strength: 66, label: 'Medium', color: 'bg-yellow-500' };
-    return { strength: 100, label: 'Strong', color: 'bg-green-500' };
-};
-
-// ─── Component ───────────────────────────────────────────────
-
-// ─── Booking History Type ─────────────────────────────────────
-type BookingHistoryItem = {
-    id: string;
-    vehicle: string;
-    plateNumber: string;
-    startDate: string;
-    endDate: string;
-    amount: number;
-    status: string;
-    pickupLocation: string;
-    returnLocation: string;
-};
-
-// ─── Document Type ────────────────────────────────────────────
-type DocumentItem = {
-    type: string;
-    name: string;
-    status: string;
-    uploadedDate: string;
-    expiryDate: string | null;
-    fileUrl: string | null;
-};
+import EditProfileModal from './components/EditProfileModal';
+import BookingDetailsModal from './components/BookingDetailsModal';
+import DocumentViewModal from './components/DocumentViewModal';
 
 export default function CustomerProfilePage() {
     const { user } = useAuthState();
@@ -114,7 +35,7 @@ export default function CustomerProfilePage() {
     const [availableVouchers, setAvailableVouchers] = useState<VoucherItem[]>([]);
     const [inspectionHistory, setInspectionHistory] = useState<InspectionHistoryItem[]>([]);
 
-    // Form state — declared before useEffect so setFormData is accessible inside it
+    // Form state
     const [formData, setFormData] = useState({
         name: '',
         email: '',
@@ -158,7 +79,6 @@ export default function CustomerProfilePage() {
                 .eq('user_id', user!.id)
                 .order('created_at', { ascending: false });
 
-            // Build car_id → reference_code map for inspection lookup
             const carIdToRef = new Map<string, string>();
             (reservations ?? []).forEach((r) => {
                 const res = r as ResRow;
@@ -181,7 +101,6 @@ export default function CustomerProfilePage() {
                 };
             }));
 
-            // Fetch vouchers assigned to this user
             const { data: voucherData } = await supabase
                 .from('vouchers')
                 .select('voucher_id, discount_type, discount_value, valid_until, times_used, max_uses, status')
@@ -200,7 +119,6 @@ export default function CustomerProfilePage() {
                 };
             }));
 
-            // Fetch inspections for cars the user has rented
             const carIds = Array.from(carIdToRef.keys());
             if (carIds.length > 0) {
                 type InspRow = { status: string | null; comments: string | null; car_id: string | null; car: { brand: string | null; model: string | null } | { brand: string | null; model: string | null }[] | null };
@@ -246,9 +164,6 @@ export default function CustomerProfilePage() {
 
     const itemsPerPage = 5;
 
-
-
-    // Filtered and paginated bookings
     const filteredBookings = useMemo(() => {
         return bookingHistory.filter(booking => {
             const matchesStatus = statusFilter === 'all' || booking.status === statusFilter;
@@ -263,7 +178,6 @@ export default function CustomerProfilePage() {
     const startIndex = (currentPage - 1) * itemsPerPage;
     const paginatedBookings = filteredBookings.slice(startIndex, startIndex + itemsPerPage);
 
-    // Password strength
     const passwordStrength = useMemo(() => {
         if (!formData.password) return null;
         return calculatePasswordStrength(formData.password);
@@ -283,7 +197,6 @@ export default function CustomerProfilePage() {
         const file = e.target.files?.[0];
         if (file) {
             setAvatarLoading(true);
-            // Simulate upload delay
             await new Promise(resolve => setTimeout(resolve, 1500));
             setAvatarLoading(false);
             showToastMessage('Avatar uploaded successfully!', 'success');
@@ -292,7 +205,6 @@ export default function CustomerProfilePage() {
 
     const validateForm = () => {
         const errors: Record<string, string> = {};
-        
         if (!formData.name.trim()) errors.name = 'Name is required';
         if (!validateEmail(formData.email)) errors.email = 'Invalid email format';
         if (!validatePhone(formData.phone)) errors.phone = 'Invalid phone number';
@@ -300,7 +212,6 @@ export default function CustomerProfilePage() {
         if (formData.password && formData.password.length < 8) {
             errors.password = 'Password must be at least 8 characters';
         }
-
         setFormErrors(errors);
         return Object.keys(errors).length === 0;
     };
@@ -310,9 +221,7 @@ export default function CustomerProfilePage() {
             showToastMessage('Please fix validation errors', 'error');
             return;
         }
-
         setLoading(true);
-        // Simulate save delay
         await new Promise(resolve => setTimeout(resolve, 1500));
         setLoading(false);
         showToastMessage('Profile updated successfully!', 'success');
@@ -343,7 +252,6 @@ export default function CustomerProfilePage() {
             });
             if (dbError) throw dbError;
 
-            // Refresh documents list
             const { data: docs } = await supabase
                 .from('documents')
                 .select('document_id, document_type, image_url, timestamp')
@@ -377,7 +285,6 @@ export default function CustomerProfilePage() {
         if (!documentViewModal || !user?.id) return;
         if (!confirm('Are you sure you want to remove this document?')) return;
         try {
-            // Find the document record to get the file path
             const { data: docRow } = await supabase
                 .from('documents')
                 .select('document_id, image_url')
@@ -387,13 +294,11 @@ export default function CustomerProfilePage() {
                 .single();
 
             if (docRow) {
-                // Remove from storage if URL contains the bucket path
                 const url = String((docRow as Record<string, unknown>).image_url ?? '');
                 const pathMatch = url.match(/\/documents\/(.+)$/);
                 if (pathMatch) {
                     await supabase.storage.from('documents').remove([pathMatch[1]]);
                 }
-                // Remove from DB
                 await supabase.from('documents').delete().eq('document_id', (docRow as Record<string, unknown>).document_id);
             }
 
@@ -418,13 +323,11 @@ export default function CustomerProfilePage() {
                     </div>
                 )}
 
-
-
                 {/* Personal Information */}
                 <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8">
                     <div className="flex items-center justify-between mb-6">
                         <h2 className="text-xl font-bold text-gray-900">Personal Information</h2>
-                        <button 
+                        <button
                             onClick={() => setEditModalOpen(true)}
                             className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition-colors text-sm font-semibold"
                         >
@@ -446,10 +349,10 @@ export default function CustomerProfilePage() {
                                 </div>
                                 {!avatarLoading && (
                                     <label className="absolute inset-0 flex items-center justify-center bg-black/60 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
-                                        <input 
-                                            type="file" 
-                                            accept="image/*" 
-                                            className="hidden" 
+                                        <input
+                                            type="file"
+                                            accept="image/*"
+                                            className="hidden"
                                             onChange={handleAvatarUpload}
                                         />
                                         <FaUpload className="w-6 h-6 text-white" />
@@ -468,7 +371,6 @@ export default function CustomerProfilePage() {
                                     <span className="font-semibold">{profileData.name}</span>
                                 </div>
                             </div>
-
                             <div className="space-y-2">
                                 <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Email Address</label>
                                 <div className="flex items-center gap-3 text-gray-900">
@@ -476,7 +378,6 @@ export default function CustomerProfilePage() {
                                     <span className="font-semibold">{profileData.email}</span>
                                 </div>
                             </div>
-
                             <div className="space-y-2">
                                 <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Phone Number</label>
                                 <div className="flex items-center gap-3 text-gray-900">
@@ -484,7 +385,6 @@ export default function CustomerProfilePage() {
                                     <span className="font-semibold">{profileData.phone}</span>
                                 </div>
                             </div>
-
                             <div className="space-y-2">
                                 <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Address</label>
                                 <div className="flex items-center gap-3 text-gray-900">
@@ -530,7 +430,7 @@ export default function CustomerProfilePage() {
                                         </span>
                                     </div>
                                     <div className="flex gap-2">
-                                        <button 
+                                        <button
                                             onClick={() => handleViewDocument(doc)}
                                             className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors text-sm font-semibold flex items-center justify-center gap-2"
                                         >
@@ -579,7 +479,6 @@ export default function CustomerProfilePage() {
                                     <p className="text-xs text-gray-500 mt-0.5">Your past and current rentals</p>
                                 </div>
                             </div>
-                            {/* Filters */}
                             <div className="flex items-center gap-3">
                                 <div className="relative">
                                     <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -637,7 +536,7 @@ export default function CustomerProfilePage() {
                                                     </span>
                                                 </td>
                                                 <td className="px-6 py-4 whitespace-nowrap">
-                                                    <button 
+                                                    <button
                                                         onClick={() => setBookingDetailsModal(booking)}
                                                         className="text-primary hover:text-primary/80 font-semibold text-sm flex items-center gap-1"
                                                     >
@@ -700,7 +599,7 @@ export default function CustomerProfilePage() {
 
                 {/* Vouchers and Inspections Grid */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    
+
                     {/* Available Vouchers */}
                     <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
                         <div className="px-8 py-6 border-b border-gray-100">
@@ -795,256 +694,38 @@ export default function CustomerProfilePage() {
 
             {/* Edit Profile Modal */}
             {editModalOpen && (
-                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-                        <div className="sticky top-0 bg-white border-b border-gray-200 px-8 py-6 flex items-center justify-between">
-                            <h2 className="text-2xl font-bold text-gray-900">Edit Profile</h2>
-                            <button onClick={() => setEditModalOpen(false)} className="text-gray-400 hover:text-gray-600 transition-colors">
-                                <FaTimes className="w-6 h-6" />
-                            </button>
-                        </div>
-                        <div className="p-8 space-y-6">
-                            <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-2">Full Name</label>
-                                <input 
-                                    type="text" 
-                                    value={formData.name}
-                                    onChange={(e) => setFormData({...formData, name: e.target.value})}
-                                    className={`w-full px-4 py-3 border ${formErrors.name ? 'border-red-500' : 'border-gray-300'} rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent`}
-                                />
-                                {formErrors.name && <p className="text-red-500 text-xs mt-1">{formErrors.name}</p>}
-                            </div>
-                            <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-2">Email Address</label>
-                                <input 
-                                    type="email" 
-                                    value={formData.email}
-                                    onChange={(e) => setFormData({...formData, email: e.target.value})}
-                                    className={`w-full px-4 py-3 border ${formErrors.email ? 'border-red-500' : 'border-gray-300'} rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent`}
-                                />
-                                {formErrors.email && <p className="text-red-500 text-xs mt-1">{formErrors.email}</p>}
-                            </div>
-                            <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-2">Phone Number</label>
-                                <input 
-                                    type="tel" 
-                                    value={formData.phone}
-                                    onChange={(e) => setFormData({...formData, phone: e.target.value})}
-                                    className={`w-full px-4 py-3 border ${formErrors.phone ? 'border-red-500' : 'border-gray-300'} rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent`}
-                                />
-                                {formErrors.phone && <p className="text-red-500 text-xs mt-1">{formErrors.phone}</p>}
-                            </div>
-                            <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-2">Address</label>
-                                <textarea 
-                                    value={formData.address}
-                                    onChange={(e) => setFormData({...formData, address: e.target.value})}
-                                    rows={3} 
-                                    className={`w-full px-4 py-3 border ${formErrors.address ? 'border-red-500' : 'border-gray-300'} rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent`}
-                                />
-                                {formErrors.address && <p className="text-red-500 text-xs mt-1">{formErrors.address}</p>}
-                            </div>
-                            <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-2">Password</label>
-                                <div className="relative">
-                                    <input 
-                                        type={showPassword ? 'text' : 'password'}
-                                        value={formData.password}
-                                        onChange={(e) => setFormData({...formData, password: e.target.value})}
-                                        placeholder="Leave blank to keep current"
-                                        className={`w-full px-4 py-3 pr-12 border ${formErrors.password ? 'border-red-500' : 'border-gray-300'} rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent`}
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowPassword(!showPassword)}
-                                        className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-                                    >
-                                        {showPassword ? <FaEyeSlash className="w-5 h-5" /> : <FaEye className="w-5 h-5" />}
-                                    </button>
-                                </div>
-                                {formErrors.password && <p className="text-red-500 text-xs mt-1">{formErrors.password}</p>}
-                                
-                                {/* Password Strength Indicator */}
-                                {passwordStrength && (
-                                    <div className="mt-3">
-                                        <div className="flex items-center justify-between mb-1">
-                                            <span className="text-xs font-semibold text-gray-600">Password Strength:</span>
-                                            <span className={`text-xs font-bold ${passwordStrength.label === 'Weak' ? 'text-red-600' : passwordStrength.label === 'Medium' ? 'text-yellow-600' : 'text-green-600'}`}>
-                                                {passwordStrength.label}
-                                            </span>
-                                        </div>
-                                        <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
-                                            <div 
-                                                className={`h-full ${passwordStrength.color} transition-all duration-300`}
-                                                style={{ width: `${passwordStrength.strength}%` }}
-                                            ></div>
-                                        </div>
-                                        <p className="text-xs text-gray-500 mt-2">
-                                            Requirements: At least 8 characters, uppercase, lowercase, number, special character
-                                        </p>
-                                    </div>
-                                )}
-                            </div>
-                            <div className="flex gap-3 pt-4">
-                                <button 
-                                    onClick={() => setEditModalOpen(false)} 
-                                    className="flex-1 px-6 py-3 border border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 transition-colors font-semibold"
-                                    disabled={loading}
-                                >
-                                    Cancel
-                                </button>
-                                <button 
-                                    onClick={handleSaveProfile}
-                                    disabled={loading}
-                                    className="flex-1 px-6 py-3 bg-primary text-white rounded-xl hover:bg-primary/90 transition-colors font-semibold flex items-center justify-center gap-2"
-                                >
-                                    {loading ? (
-                                        <>
-                                            <FaSpinner className="w-4 h-4 animate-spin" />
-                                            Saving...
-                                        </>
-                                    ) : (
-                                        'Save Changes'
-                                    )}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <EditProfileModal
+                    formData={formData}
+                    setFormData={setFormData}
+                    formErrors={formErrors}
+                    showPassword={showPassword}
+                    setShowPassword={setShowPassword}
+                    passwordStrength={passwordStrength}
+                    loading={loading}
+                    onClose={() => setEditModalOpen(false)}
+                    onSave={handleSaveProfile}
+                />
             )}
 
             {/* Booking Details Modal */}
             {bookingDetailsModal && (
-                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-3xl shadow-2xl max-w-2xl w-full">
-                        <div className="border-b border-gray-200 px-8 py-6 flex items-center justify-between">
-                            <h2 className="text-2xl font-bold text-gray-900">Booking Details</h2>
-                            <button onClick={() => setBookingDetailsModal(null)} className="text-gray-400 hover:text-gray-600 transition-colors">
-                                <FaTimes className="w-6 h-6" />
-                            </button>
-                        </div>
-                        <div className="p-8 space-y-6">
-                            <div className="grid grid-cols-2 gap-6">
-                                <div>
-                                    <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Booking ID</label>
-                                    <p className="text-lg font-bold text-gray-900 mt-1">{bookingDetailsModal.id}</p>
-                                </div>
-                                <div>
-                                    <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</label>
-                                    <p className="mt-1">
-                                        <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase border ${STATUS_STYLES[bookingDetailsModal.status]}`}>
-                                            {bookingDetailsModal.status}
-                                        </span>
-                                    </p>
-                                </div>
-                                <div className="col-span-2">
-                                    <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Vehicle</label>
-                                    <p className="text-lg font-bold text-gray-900 mt-1">{bookingDetailsModal.vehicle}</p>
-                                    <p className="text-sm text-gray-500">Plate: {bookingDetailsModal.plateNumber}</p>
-                                </div>
-                                <div>
-                                    <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Start Date</label>
-                                    <p className="text-gray-900 font-semibold mt-1">{formatDate(bookingDetailsModal.startDate)}</p>
-                                </div>
-                                <div>
-                                    <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">End Date</label>
-                                    <p className="text-gray-900 font-semibold mt-1">{formatDate(bookingDetailsModal.endDate)}</p>
-                                </div>
-                                <div>
-                                    <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Pickup Location</label>
-                                    <p className="text-gray-900 font-semibold mt-1">{bookingDetailsModal.pickupLocation}</p>
-                                </div>
-                                <div>
-                                    <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Return Location</label>
-                                    <p className="text-gray-900 font-semibold mt-1">{bookingDetailsModal.returnLocation}</p>
-                                </div>
-                                <div className="col-span-2 pt-4 border-t border-gray-200">
-                                    <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Amount</label>
-                                    <p className="text-3xl font-bold text-primary mt-1">₱{bookingDetailsModal.amount.toLocaleString()}</p>
-                                </div>
-                            </div>
-                            <button onClick={() => setBookingDetailsModal(null)} className="w-full px-6 py-3 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 transition-colors font-semibold">
-                                Close
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                <BookingDetailsModal
+                    booking={bookingDetailsModal}
+                    onClose={() => setBookingDetailsModal(null)}
+                />
             )}
 
             {/* Document View Modal */}
             {documentViewModal && (
-                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-3xl shadow-2xl max-w-lg w-full">
-                        <div className="border-b border-gray-200 px-6 py-4 flex items-center justify-between">
-                            <h2 className="text-xl font-bold text-gray-900">{documentViewModal.name}</h2>
-                            <button onClick={() => setDocumentViewModal(null)} className="text-gray-400 hover:text-gray-600 transition-colors">
-                                <FaTimes className="w-5 h-5" />
-                            </button>
-                        </div>
-                        <div className="p-6 space-y-4">
-                            {/* Document Preview */}
-                            <div className="flex items-center justify-center bg-gray-50 rounded-2xl p-8 border-2 border-dashed border-gray-200">
-                                {documentViewModal.fileUrl ? (
-                                    <img 
-                                        src={documentViewModal.fileUrl} 
-                                        alt={documentViewModal.name}
-                                        className="max-h-64 rounded-lg object-contain"
-                                    />
-                                ) : (
-                                    <div className="text-center">
-                                        <FaFileAlt className="w-16 h-16 text-gray-300 mx-auto mb-2" />
-                                        <p className="text-sm text-gray-400">No preview available</p>
-                                    </div>
-                                )}
-                            </div>
-
-                            <div className="flex items-center justify-between">
-                                <span className="text-sm text-gray-500">Status</span>
-                                <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase border ${STATUS_STYLES[documentViewModal.status]}`}>
-                                    {documentViewModal.status}
-                                </span>
-                            </div>
-
-                            <div className="flex items-center justify-between">
-                                <span className="text-sm text-gray-500">Document ID</span>
-                                <span className="text-sm font-semibold text-gray-900">{documentViewModal.type.toUpperCase()}</span>
-                            </div>
-
-                            {documentViewModal.uploadedDate && (
-                                <div className="flex items-center justify-between">
-                                    <span className="text-sm text-gray-500">Uploaded</span>
-                                    <span className="text-sm font-semibold text-gray-900">{formatDate(documentViewModal.uploadedDate)}</span>
-                                </div>
-                            )}
-
-                            <div className="flex gap-2 pt-2">
-                                <button onClick={() => setDocumentViewModal(null)} className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors text-sm font-semibold">
-                                    Close
-                                </button>
-                                <button 
-                                    onClick={() => handleRemoveDocument()}
-                                    className="flex-1 px-4 py-2 border border-red-300 text-red-600 rounded-lg hover:bg-red-50 transition-colors text-sm font-semibold"
-                                >
-                                    Remove
-                                </button>
-                                <label className="flex-1">
-                                    <input
-                                        type="file"
-                                        accept="image/*,.pdf"
-                                        className="hidden"
-                                        onChange={(e) => {
-                                            handleDocumentUpload(documentViewModal.type, e);
-                                            setDocumentViewModal(null);
-                                        }}
-                                    />
-                                    <div className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm font-semibold text-center cursor-pointer">
-                                        Replace
-                                    </div>
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <DocumentViewModal
+                    document={documentViewModal}
+                    onClose={() => setDocumentViewModal(null)}
+                    onRemove={handleRemoveDocument}
+                    onReplace={(e) => {
+                        handleDocumentUpload(documentViewModal.type, e);
+                        setDocumentViewModal(null);
+                    }}
+                />
             )}
 
             <style jsx>{`

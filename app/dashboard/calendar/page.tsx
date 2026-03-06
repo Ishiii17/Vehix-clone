@@ -70,8 +70,18 @@ export default function CalendarPage() {
                 return h + (m || 0) / 60;
             };
 
+            interface CalendarReservationRow {
+                reservation_id: string;
+                start_date: string | null;
+                end_date: string | null;
+                start_time: string | null;
+                end_time: string | null;
+                pickup_location: string | null;
+                users: { first_name: string | null; last_name: string | null } | null;
+                car: { brand: string; model: string } | null;
+            }
             const mapped: CalendarEvent[] = [];
-            data.forEach((r: any) => {
+            (data as unknown as CalendarReservationRow[]).forEach(r => {
                 const carName = r.car ? `${r.car.brand} ${r.car.model}` : 'Vehicle';
                 const customerName = r.users
                     ? `${r.users.first_name ?? ''} ${r.users.last_name ?? ''}`.trim()
@@ -193,7 +203,7 @@ export default function CalendarPage() {
         const startHour = hours + (minutes / 60);
 
         const newEvent: CalendarEvent = {
-            id: `event-${Date.now()}`,
+            id: crypto.randomUUID(),
             title: `${formData.vehicle} ${formData.type === 'pickup' ? 'Pickup' : formData.type === 'return' ? 'Return' : 'Maintenance'}`,
             date: new Date(selectedDate),
             type: formData.type,

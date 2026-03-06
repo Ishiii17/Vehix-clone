@@ -326,7 +326,7 @@ export default function FeedbackPage() {
                     </div>
                     <h2 className="text-xl font-bold text-gray-900 mb-2">No Completed Bookings</h2>
                     <p className="text-gray-600">
-                        You don't have any completed bookings yet. Complete a rental to leave feedback!
+                        You don&rsquo;t have any completed bookings yet. Complete a rental to leave feedback!
                     </p>
                 </div>
             )}

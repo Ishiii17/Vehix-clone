@@ -168,7 +168,7 @@ export default function CheckoutPage() {
     if (showSuccess) {
         return (
             <div className="flex items-center justify-center min-h-[60vh]">
-                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center max-w-md">
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 md:p-12 text-center w-full max-w-md">
                     <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                         <FaCheckCircle className="w-8 h-8 text-green-500" />
                     </div>
@@ -176,7 +176,7 @@ export default function CheckoutPage() {
                     <p className="text-sm text-gray-500 mb-6">
                         Your reservation request has been submitted successfully. We&apos;ll review your booking and notify you once it&apos;s confirmed.
                     </p>
-                    <div className="flex gap-3 justify-center">
+                    <div className="flex flex-col sm:flex-row gap-3 justify-center">
                         <button
                             onClick={() => router.push('/customer/my-bookings')}
                             className="px-5 py-2.5 bg-gray-900 text-white text-sm font-semibold rounded-lg hover:bg-gray-800 transition-colors"
@@ -196,7 +196,7 @@ export default function CheckoutPage() {
     }
 
     return (
-        <div className="flex gap-6" style={{ alignItems: 'flex-start' }}>
+        <div className="flex flex-col lg:flex-row gap-6" style={{ alignItems: 'flex-start' }}>
             {/* Left - Main Booking Form */}
             <div className="flex-1 min-w-0 space-y-8">
 
@@ -206,7 +206,7 @@ export default function CheckoutPage() {
                         <FaClipboardList className="w-6 h-6 text-red-800" />
                         <h2 className="text-2xl font-bold text-gray-900">Checkout</h2>
                     </div>
-                    <p className="text-sm text-gray-500 ml-9">Review your selected vehicles and fill in booking details.</p>
+                    <p className="text-sm text-gray-500 ml-0 sm:ml-9">Review your selected vehicles and fill in booking details.</p>
 
                     <h3 className="text-lg font-bold text-gray-900 mt-6 mb-4">Selected Vehicles</h3>
 
@@ -338,7 +338,7 @@ export default function CheckoutPage() {
                 ))}
 
                 {items.length === 0 && (
-                    <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-12 text-center">
+                    <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 md:p-12 text-center">
                         <FaCar className="w-12 h-12 text-gray-300 mx-auto mb-4" />
                         <h3 className="text-xl font-semibold text-gray-500 mb-2">Your cart is empty</h3>
                         <p className="text-gray-400 mb-6">Browse available cars and add them to your cart to get started.</p>
@@ -354,7 +354,7 @@ export default function CheckoutPage() {
 
             {/* Right - Booking Summary Sidebar */}
             {items.length > 0 && (
-                <div className="w-96 shrink-0 sticky top-0">
+                <div className="w-full lg:w-96 lg:shrink-0 lg:sticky lg:top-6">
                     <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
                         <h3 className="text-xl font-bold text-gray-900 mb-5">Booking Summary</h3>
 

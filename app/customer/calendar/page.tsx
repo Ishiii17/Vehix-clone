@@ -78,8 +78,19 @@ export default function CustomerCalendarPage() {
                 return h + (m || 0) / 60;
             };
 
+            interface CustomerCalendarRow {
+                reservation_id: string;
+                reference_code: string | null;
+                start_date: string | null;
+                end_date: string | null;
+                start_time: string | null;
+                end_time: string | null;
+                pickup_location: string | null;
+                status: string | null;
+                car: { brand: string; model: string } | null;
+            }
             const mapped: CalendarEvent[] = [];
-            data.forEach((r: any) => {
+            (data as unknown as CustomerCalendarRow[]).forEach(r => {
                 const carName = r.car ? `${r.car.brand} ${r.car.model}` : 'Vehicle';
                 const bookingId = r.reference_code ?? r.reservation_id;
                 if (r.start_date) {
