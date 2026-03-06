@@ -3,7 +3,9 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 export async function middleware(request: NextRequest) {
-  const response = NextResponse.next();
+  let response = NextResponse.next({
+    request: { headers: request.headers },
+  });
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -14,6 +16,15 @@ export async function middleware(request: NextRequest) {
           return request.cookies.getAll();
         },
         setAll(cookiesToSet) {
+          // Update the request cookies so downstream server components see them
+          cookiesToSet.forEach(({ name, value }) =>
+            request.cookies.set(name, value)
+          );
+          // Re-create response with updated request headers
+          response = NextResponse.next({
+            request: { headers: request.headers },
+          });
+          // Write refreshed cookies back to the browser
           cookiesToSet.forEach(({ name, value, options }) =>
             response.cookies.set(name, value, options)
           );
@@ -22,7 +33,8 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  // Validate the JWT server-side (getUser() verifies with Supabase Auth, unlike getSession())
+  // getUser() validates the JWT AND triggers a token refresh if expired.
+  // The refreshed tokens are written back via setAll above.
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {

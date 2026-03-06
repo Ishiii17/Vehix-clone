@@ -53,6 +53,32 @@ export default function HomePage() {
   const [currentTestimonial, setCurrentTestimonial] = useState(0);
   const [testimonials, setTestimonials] = useState<{ name: string; quote: string }[]>([]);
 
+  // Contact form state
+  const [contactForm, setContactForm] = useState({ firstName: '', lastName: '', email: '', phone: '', message: '' });
+  const [contactStatus, setContactStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+
+  async function handleContactSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!contactForm.firstName.trim() || !contactForm.email.trim() || !contactForm.message.trim()) return;
+    setContactStatus('sending');
+    const { error } = await supabase.from('contact_messages').insert({
+      first_name: contactForm.firstName.trim(),
+      last_name: contactForm.lastName.trim(),
+      email: contactForm.email.trim(),
+      phone: contactForm.phone.trim() || null,
+      message: contactForm.message.trim(),
+    });
+    if (error) {
+      console.error('Contact form error:', error.message);
+      setContactStatus('error');
+      setTimeout(() => setContactStatus('idle'), 3000);
+    } else {
+      setContactStatus('sent');
+      setContactForm({ firstName: '', lastName: '', email: '', phone: '', message: '' });
+      setTimeout(() => setContactStatus('idle'), 4000);
+    }
+  }
+
   useEffect(() => {
     async function fetchTestimonials() {
       const { data } = await supabase
@@ -306,16 +332,21 @@ export default function HomePage() {
               <p className="text-gray-500 text-xs">Send us a message and we&apos;ll contact you back.</p>
             </div>
 
-            <form className="space-y-6">
+            <form className="space-y-6" onSubmit={handleContactSubmit}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <input
                   type="text"
                   placeholder="First Name"
+                  required
+                  value={contactForm.firstName}
+                  onChange={(e) => setContactForm(f => ({ ...f, firstName: e.target.value }))}
                   className="w-full bg-gray-200 border-none px-4 py-3 rounded text-sm placeholder:text-gray-500 focus:ring-2 focus:ring-primary outline-none"
                 />
                 <input
                   type="text"
                   placeholder="Last Name"
+                  value={contactForm.lastName}
+                  onChange={(e) => setContactForm(f => ({ ...f, lastName: e.target.value }))}
                   className="w-full bg-gray-200 border-none px-4 py-3 rounded text-sm placeholder:text-gray-500 focus:ring-2 focus:ring-primary outline-none"
                 />
               </div>
@@ -324,27 +355,43 @@ export default function HomePage() {
                 <input
                   type="email"
                   placeholder="Email Address"
+                  required
+                  value={contactForm.email}
+                  onChange={(e) => setContactForm(f => ({ ...f, email: e.target.value }))}
                   className="w-full bg-gray-200 border-none px-4 py-3 rounded text-sm placeholder:text-gray-500 focus:ring-2 focus:ring-primary outline-none"
                 />
                 <input
                   type="tel"
                   placeholder="+63 9XX XXX XXXX"
+                  value={contactForm.phone}
+                  onChange={(e) => setContactForm(f => ({ ...f, phone: e.target.value }))}
                   className="w-full bg-gray-200 border-none px-4 py-3 rounded text-sm placeholder:text-gray-500 focus:ring-2 focus:ring-primary outline-none"
                 />
               </div>
 
               <textarea
                 placeholder="Message"
+                required
                 rows={6}
+                value={contactForm.message}
+                onChange={(e) => setContactForm(f => ({ ...f, message: e.target.value }))}
                 className="w-full bg-gray-200 border-none px-4 py-3 rounded text-sm placeholder:text-gray-500 focus:ring-2 focus:ring-primary outline-none resize-none"
               ></textarea>
+
+              {contactStatus === 'sent' && (
+                <p className="text-center text-green-600 font-semibold text-sm">Message sent successfully! We&apos;ll get back to you soon.</p>
+              )}
+              {contactStatus === 'error' && (
+                <p className="text-center text-red-600 font-semibold text-sm">Something went wrong. Please try again.</p>
+              )}
 
               <div className="flex justify-center mt-8">
                 <button
                   type="submit"
-                  className="bg-primary text-white px-16 py-3 font-bold text-sm uppercase tracking-wider rounded shadow-md hover:bg-red-800 transition-colors"
+                  disabled={contactStatus === 'sending'}
+                  className="bg-primary text-white px-16 py-3 font-bold text-sm uppercase tracking-wider rounded shadow-md hover:bg-red-800 transition-colors disabled:opacity-50"
                 >
-                  Send
+                  {contactStatus === 'sending' ? 'Sending...' : 'Send'}
                 </button>
               </div>
             </form>

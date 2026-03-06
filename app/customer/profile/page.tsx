@@ -321,12 +321,51 @@ export default function CustomerProfilePage() {
 
     const handleDocumentUpload = async (docType: string, e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
-        if (file) {
-            setDocumentUploading(docType);
-            // Simulate upload delay
-            await new Promise(resolve => setTimeout(resolve, 2000));
+        if (!file || !user?.id) return;
+        setDocumentUploading(docType);
+        try {
+            const ext = file.name.split('.').pop() ?? 'jpg';
+            const filePath = `${user.id}/${docType}_${Date.now()}.${ext}`;
+
+            const { error: uploadError } = await supabase.storage
+                .from('documents')
+                .upload(filePath, file, { upsert: true });
+            if (uploadError) throw uploadError;
+
+            const { data: urlData } = supabase.storage
+                .from('documents')
+                .getPublicUrl(filePath);
+
+            const { error: dbError } = await supabase.from('documents').insert({
+                user_id: user.id,
+                document_type: docType,
+                image_url: urlData.publicUrl,
+            });
+            if (dbError) throw dbError;
+
+            // Refresh documents list
+            const { data: docs } = await supabase
+                .from('documents')
+                .select('document_id, document_type, image_url, timestamp')
+                .eq('user_id', user.id);
+            if (docs) {
+                setDocuments(docs.map((d: Record<string, unknown>) => ({
+                    type: String(d.document_type ?? ''),
+                    name: String(d.document_type ?? '').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase()),
+                    status: 'uploaded',
+                    uploadedDate: d.timestamp ? String(d.timestamp).slice(0, 10) : '',
+                    expiryDate: null,
+                    fileUrl: String(d.image_url ?? ''),
+                })));
+            }
+            const label = docType.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
+            showToastMessage(`${label} uploaded successfully!`, 'success');
+        } catch (err: unknown) {
+            console.error('Document upload error:', err);
+            showToastMessage('Failed to upload document. Please try again.', 'error');
+        } finally {
             setDocumentUploading(null);
-            showToastMessage(`${docType === 'drivers_license' ? "Driver's License" : 'Government ID'} uploaded successfully!`, 'success');
+            e.target.value = '';
         }
     };
 
@@ -334,11 +373,36 @@ export default function CustomerProfilePage() {
         setDocumentViewModal(doc);
     };
 
-    const handleRemoveDocument = () => {
-        if (confirm('Are you sure you want to remove this document?')) {
-            // Simulate document removal
+    const handleRemoveDocument = async () => {
+        if (!documentViewModal || !user?.id) return;
+        if (!confirm('Are you sure you want to remove this document?')) return;
+        try {
+            // Find the document record to get the file path
+            const { data: docRow } = await supabase
+                .from('documents')
+                .select('document_id, image_url')
+                .eq('user_id', user.id)
+                .eq('document_type', documentViewModal.type)
+                .limit(1)
+                .single();
+
+            if (docRow) {
+                // Remove from storage if URL contains the bucket path
+                const url = String((docRow as Record<string, unknown>).image_url ?? '');
+                const pathMatch = url.match(/\/documents\/(.+)$/);
+                if (pathMatch) {
+                    await supabase.storage.from('documents').remove([pathMatch[1]]);
+                }
+                // Remove from DB
+                await supabase.from('documents').delete().eq('document_id', (docRow as Record<string, unknown>).document_id);
+            }
+
+            setDocuments(prev => prev.filter(d => d.type !== documentViewModal.type));
             showToastMessage('Document removed successfully!', 'success');
             setDocumentViewModal(null);
+        } catch (err) {
+            console.error('Remove document error:', err);
+            showToastMessage('Failed to remove document.', 'error');
         }
     };
 

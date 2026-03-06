@@ -15,7 +15,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Track whether the initial session check is done
   const initialized = useRef(false);
 
-  const loadUserProfile = useCallback(async (email: string, authUserMeta?: { full_name?: string }): Promise<User | null> => {
+  const loadUserProfile = useCallback(async (email: string, authUid?: string, authUserMeta?: { full_name?: string }): Promise<User | null> => {
     try {
       const { data: publicUser, error } = await supabase
         .from('users')
@@ -76,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (perms && perms.length > 0) permissionId = perms[0].permission_id;
 
         const { error: insertErr } = await supabase.from('users').insert([{
+          user_id: authUid,
           email,
           first_name: firstName,
           last_name: lastName,
@@ -85,7 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         if (!insertErr) {
           // Reload the freshly created profile
-          return loadUserProfile(email);
+          return loadUserProfile(email, authUid);
         }
         console.error('Auto-create public user failed:', insertErr.message);
       }
@@ -116,7 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       async (event, session) => {
         if (session?.user?.email) {
           const meta = session.user.user_metadata as { full_name?: string } | undefined;
-          await loadUserProfile(session.user.email, meta);
+          await loadUserProfile(session.user.email, session.user.id, meta);
         } else {
           setUser(null);
         }
@@ -143,7 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Directly load the profile after a successful sign-in.
       // onAuthStateChange will also fire but the duplicate setUser call is harmless.
       if (data.user?.email) {
-        const profile = await loadUserProfile(data.user.email);
+        const profile = await loadUserProfile(data.user.email, data.user.id);
         return profile;
       }
       return null;
@@ -185,8 +186,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // the profile before we've inserted the public.users row.
     await supabase.auth.signOut();
 
-    // Step 3: Insert the public.users row
+    // Step 3: Insert the public.users row (user_id must match auth.uid() for RLS)
     const { error: insertError } = await supabase.from('users').insert([{
+      user_id: signUpData.user!.id,
       email,
       first_name: userData.firstName,
       last_name: userData.lastName,

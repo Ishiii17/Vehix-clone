@@ -170,24 +170,32 @@ export default function SystemLogsPage() {
     async function fetchLogs() {
       const { data, error } = await supabase
         .from('activity_log')
-        .select('log_id, activity, timestamp, user_id')
+        .select('log_id, activity, timestamp, user_id, severity, category, status')
         .order('timestamp', { ascending: false })
         .limit(100);
       if (error) {
         console.error('fetchLogs error:', error.message);
       } else if (data) {
-        setLogs(data.map((entry, i) => {
-          const ts = (entry as { timestamp?: string }).timestamp
-            ? new Date((entry as { timestamp: string }).timestamp).toLocaleString('en-US', { month: 'short', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        const capitalize = (s: string) => s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '';
+        const validSeverities = new Set(['Info', 'Warning', 'Error']);
+        const validCategories = new Set(['Booking', 'Vehicle', 'Payment', 'User', 'System']);
+        const validStatuses = new Set(['Success', 'Failed', 'Pending']);
+
+        setLogs(data.map((entry: Record<string, unknown>, i) => {
+          const ts = entry.timestamp
+            ? new Date(String(entry.timestamp)).toLocaleString('en-US', { month: 'short', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })
             : '';
+          const sev = capitalize(String(entry.severity ?? 'info'));
+          const cat = capitalize(String(entry.category ?? 'system'));
+          const st = capitalize(String(entry.status ?? 'success'));
           return {
             id: i + 1,
             timestamp: ts,
-            severity: 'Info' as const,
-            category: 'System' as const,
-            action: (entry as { activity?: string }).activity ?? 'activity',
-            status: 'Success' as const,
-            entity: ((entry as { user_id?: string }).user_id ?? 'system').slice(0, 8),
+            severity: (validSeverities.has(sev) ? sev : 'Info') as Severity,
+            category: (validCategories.has(cat) ? cat : 'System') as Category,
+            action: String(entry.activity ?? 'activity'),
+            status: (validStatuses.has(st) ? st : 'Success') as LogStatus,
+            entity: (String(entry.user_id ?? 'system')).slice(0, 8),
           };
         }));
       }
