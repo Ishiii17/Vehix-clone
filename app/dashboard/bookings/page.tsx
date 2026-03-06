@@ -1,55 +1,31 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
-import { FaCalendarAlt, FaChartLine, FaCheckCircle, FaTimes, FaExclamationTriangle, FaSearch, FaFilePdf, FaUser, FaMapMarkerAlt, FaClock, FaHashtag, FaMoneyBillWave, FaFileAlt } from 'react-icons/fa';
+import { useState, useMemo, useEffect, useCallback } from 'react';
+import { FaCalendarAlt, FaSearch, FaDownload } from 'react-icons/fa';
+import { LuCalendarDays, LuActivity, LuClock, LuCircleCheckBig } from 'react-icons/lu';
 import RoleGuard from '../../components/dashboard/RoleGuard';
 import { supabase } from '../../lib/supabase';
+import { Booking, BookingStatus, FilterTab, STATUS_STYLES } from './types';
+import ViewBookingModal from './components/ViewBookingModal';
+import RejectBookingModal from './components/RejectBookingModal';
+import ApproveBookingModal from './components/ApproveBookingModal';
 
-type BookingStatus = 'Pending' | 'Active' | 'Completed' | 'Cancelled' | 'Rejected';
-type FilterTab = 'All' | BookingStatus;
-
-interface Booking {
-    id: string;
-    reservation_id: string;
-    customer: string;
-    role: string;
-    vehicle: string;
-    startDate: string;
-    endDate: string;
-    amount: string;
-    status: BookingStatus;
-    // Detail fields for the View modal
-    facebookProfile?: string;
-    startTime?: string;
-    endTime?: string;
-    pickUpLocation?: string;
-    purpose?: string;
-    // Payment fields
-    totalCost?: string;
-    reservationFee?: string;
-    referenceNumber?: string;
-}
-
-const STATUS_STYLES: Record<BookingStatus, string> = {
-    Pending: 'bg-yellow-100 text-yellow-700 border-yellow-200',
-    Active: 'bg-blue-100 text-blue-700 border-blue-200',
-    Completed: 'bg-green-100 text-green-700 border-green-200',
-    Cancelled: 'bg-red-100 text-red-700 border-red-200',
-    Rejected: 'bg-red-100 text-red-700 border-red-200',
-};
+const ITEMS_PER_PAGE = 10;
 
 export default function BookingsPage() {
     const [activeFilter, setActiveFilter] = useState<FilterTab>('All');
-    const [successMessage, setSuccessMessage] = useState('');
+    const [searchQuery, setSearchQuery] = useState('');
     const [viewBooking, setViewBooking] = useState<Booking | null>(null);
     const [rejectBooking, setRejectBooking] = useState<Booking | null>(null);
     const [approveBooking, setApproveBooking] = useState<Booking | null>(null);
     const [bookings, setBookings] = useState<Booking[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
     const filters: FilterTab[] = ['All', 'Pending', 'Active', 'Completed', 'Cancelled', 'Rejected'];
 
-    async function fetchBookings() {
+    const fetchBookings = useCallback(async () => {
         setIsLoading(true);
         const { data, error } = await supabase
             .from('reservations')
@@ -63,6 +39,7 @@ export default function BookingsPage() {
                 start_time,
                 end_time,
                 pickup_location,
+                voucher_discount_applied,
                 users ( first_name, last_name ),
                 car ( brand, model )
             `)
@@ -85,6 +62,7 @@ export default function BookingsPage() {
                 start_time: string | null;
                 end_time: string | null;
                 pickup_location: string | null;
+                voucher_discount_applied: number | null;
                 users: { first_name: string | null; last_name: string | null } | null;
                 car: { brand: string; model: string } | null;
             }
@@ -108,16 +86,22 @@ export default function BookingsPage() {
                     startTime: r.start_time ?? undefined,
                     endTime: r.end_time ?? undefined,
                     pickUpLocation: r.pickup_location ?? undefined,
+                    discountApplied: r.voucher_discount_applied != null ? `₱${Number(r.voucher_discount_applied).toLocaleString()}` : undefined,
+                    discountedPrice: (r.voucher_discount_applied != null && r.rental_price != null)
+                        ? `₱${(Number(r.rental_price) - Number(r.voucher_discount_applied)).toLocaleString()}`
+                        : undefined,
                 };
             }));
         }
         setIsLoading(false);
-    }
+    }, []);
 
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         void fetchBookings();
-    }, []);
+    }, [fetchBookings]);
+
+    // ─── Handlers ────────────────────────────────────────────────
 
     async function handleApprove(booking: Booking) {
         const { error } = await supabase
@@ -127,10 +111,10 @@ export default function BookingsPage() {
 
         if (error) {
             console.error('Approve error:', error.message);
-            showSuccess(`Failed to approve booking ${booking.id}`);
+            showToast(`Failed to approve booking ${booking.id}`, 'error');
             return;
         }
-        showSuccess(`Booking ${booking.id} approved successfully`);
+        showToast(`Booking ${booking.id} approved successfully`, 'success');
         fetchBookings();
     }
 
@@ -142,12 +126,19 @@ export default function BookingsPage() {
 
         if (error) {
             console.error('Reject error:', error.message);
-            showSuccess(`Failed to reject booking ${booking.id}`);
+            showToast(`Failed to reject booking ${booking.id}`, 'error');
             return;
         }
-        showSuccess(`Booking ${booking.id} has been rejected`);
+        showToast(`Booking ${booking.id} has been rejected`, 'success');
         fetchBookings();
     }
+
+    function showToast(message: string, type: 'success' | 'error') {
+        setToast({ message, type });
+        setTimeout(() => setToast(null), 3000);
+    }
+
+    // ─── Computed ────────────────────────────────────────────────
 
     const bookingStats = useMemo(() => ({
         totalBookings: bookings.length,
@@ -156,147 +147,262 @@ export default function BookingsPage() {
         completed: bookings.filter(b => b.status === 'Completed').length,
     }), [bookings]);
 
-    const filteredBookings = useMemo(
-        () => activeFilter === 'All' ? bookings : bookings.filter(b => b.status === activeFilter),
-        [activeFilter, bookings]
-    );
+    const filterCounts = useMemo(() => {
+        const counts: Record<string, number> = { All: bookings.length };
+        for (const b of bookings) {
+            counts[b.status] = (counts[b.status] ?? 0) + 1;
+        }
+        return counts;
+    }, [bookings]);
 
-    const showSuccess = (message: string) => {
-        setSuccessMessage(message);
-        setTimeout(() => setSuccessMessage(''), 3000);
+    const filteredBookings = useMemo(() => {
+        let result = activeFilter === 'All' ? bookings : bookings.filter(b => b.status === activeFilter);
+        if (searchQuery.trim()) {
+            const q = searchQuery.toLowerCase();
+            result = result.filter(b =>
+                b.customer.toLowerCase().includes(q) ||
+                b.vehicle.toLowerCase().includes(q) ||
+                b.id.toLowerCase().includes(q)
+            );
+        }
+        return result;
+    }, [activeFilter, bookings, searchQuery]);
+
+    const totalPages = Math.ceil(filteredBookings.length / ITEMS_PER_PAGE);
+    const paginatedBookings = filteredBookings.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+
+    // Reset to page 1 when filter/search changes
+    useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setCurrentPage(1);
+    }, [activeFilter, searchQuery]);
+
+    const formatTableDate = (dateStr: string) => {
+        if (!dateStr) return '—';
+        return new Date(dateStr).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
     };
+
+    // ─── Render ──────────────────────────────────────────────────
+
+    const stats = [
+        { title: 'Total Bookings', value: bookingStats.totalBookings, icon: LuCalendarDays, color: 'text-blue-600', iconBg: 'bg-blue-50' },
+        { title: 'Active', value: bookingStats.active, icon: LuActivity, color: 'text-emerald-600', iconBg: 'bg-emerald-50' },
+        { title: 'Pending', value: bookingStats.pending, icon: LuClock, color: 'text-amber-600', iconBg: 'bg-amber-50' },
+        { title: 'Completed', value: bookingStats.completed, icon: LuCircleCheckBig, color: 'text-violet-600', iconBg: 'bg-violet-50' },
+    ];
 
     return (
         <RoleGuard requiredModule="bookings">
-        <div className="space-y-6">
+        <div className="p-6 lg:p-8 min-h-screen bg-gray-50/50">
 
-            {/* Page Title */}
-            <h1 className="text-3xl font-bold text-gray-900">Booking Management</h1>
-
-            {/* Stats Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow border-t-4 border-t-orange-500">
-                    <div className="flex items-center justify-between mb-3">
-                        <span className="text-sm font-medium text-gray-500">Total Bookings</span>
-                        <FaCalendarAlt className="w-4 h-4 text-orange-500" />
-                    </div>
-                    <p className="text-4xl font-bold text-gray-900">{bookingStats.totalBookings}</p>
+            {/* Toast */}
+            {toast && (
+                <div className={`fixed top-6 right-6 z-70 px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-white transition-all ${
+                    toast.type === 'success' ? 'bg-emerald-600' : 'bg-red-600'
+                }`}>
+                    {toast.message}
                 </div>
-
-                <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow border-t-4 border-t-blue-400">
-                    <div className="flex items-center justify-between mb-3">
-                        <span className="text-sm font-medium text-gray-500">Active</span>
-                        <FaChartLine className="w-4 h-4 text-blue-400" />
-                    </div>
-                    <p className="text-4xl font-bold text-gray-900">{bookingStats.active}</p>
-                </div>
-
-                <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow border-t-4 border-t-amber-700">
-                    <div className="flex items-center justify-between mb-3">
-                        <span className="text-sm font-medium text-gray-500">Pending</span>
-                        <FaChartLine className="w-4 h-4 text-amber-700" />
-                    </div>
-                    <p className="text-4xl font-bold text-gray-900">{bookingStats.pending}</p>
-                </div>
-
-                <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow border-t-4 border-t-green-500">
-                    <div className="flex items-center justify-between mb-3">
-                        <span className="text-sm font-medium text-gray-500">Completed</span>
-                        <FaCheckCircle className="w-4 h-4 text-green-500" />
-                    </div>
-                    <p className="text-4xl font-bold text-gray-900">{bookingStats.completed}</p>
-                </div>
-            </div>
-
-            {isLoading && (
-                <div className="text-center py-8 text-gray-400 text-sm">Loading bookings...</div>
             )}
 
-            {/* Reservations Section */}
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-                <div className="px-6 py-5 border-b border-gray-400">
-                    <h2 className="text-xl font-medium text-gray-900 mb-4">Reservations</h2>
+            {/* Page Header */}
+            <div className="mb-8">
+                <h1 className="text-2xl font-semibold text-gray-900">Bookings</h1>
+                <p className="text-sm text-gray-500 mt-1">Manage and track all customer reservations</p>
+            </div>
+
+            {/* Stats */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                {stats.map((s) => {
+                    const Icon = s.icon;
+                    return (
+                        <div key={s.title} className="bg-white rounded-xl border border-gray-200/80 p-5 hover:shadow-md transition-shadow">
+                            <div className="flex items-center justify-between mb-4">
+                                <span className="text-sm font-medium text-gray-500">{s.title}</span>
+                                <div className={`w-9 h-9 ${s.iconBg} rounded-lg flex items-center justify-center`}>
+                                    <Icon className={`w-[18px] h-[18px] ${s.color}`} />
+                                </div>
+                            </div>
+                            <p className="text-3xl font-semibold text-gray-900">{s.value}</p>
+                        </div>
+                    );
+                })}
+            </div>
+
+            {/* Table Card */}
+            <div className="bg-white rounded-xl border border-gray-200/80 overflow-hidden">
+                {/* Toolbar */}
+                <div className="px-6 py-5 border-b border-gray-100">
+                    <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-4">
+                        <h2 className="text-lg font-semibold text-gray-900">Reservations</h2>
+                        <div className="flex items-center gap-2">
+                            <div className="relative">
+                                <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+                                <input
+                                    type="text"
+                                    placeholder="Search bookings..."
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    className="pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm text-gray-900 w-64 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 outline-none transition-all bg-gray-50/50 placeholder:text-gray-400"
+                                />
+                            </div>
+                            <button className="px-3.5 py-2 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-colors flex items-center gap-1.5">
+                                <FaDownload className="w-3 h-3" />
+                                Export
+                            </button>
+                        </div>
+                    </div>
 
                     {/* Filter Tabs */}
-                    <div className="flex bg-gray-100 rounded-xl p-1 w-fit">
+                    <div className="flex gap-1 bg-gray-100/80 rounded-lg p-1 w-fit">
                         {filters.map((filter) => (
                             <button
                                 key={filter}
                                 onClick={() => setActiveFilter(filter)}
-                                className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all duration-200 ${activeFilter === filter
-                                    ? 'bg-white text-gray-900 shadow-sm'
-                                    : 'text-gray-500 hover:text-gray-700'
-                                    }`}
+                                className={`px-3.5 py-1.5 rounded-md text-sm font-medium transition-all duration-150 flex items-center gap-1.5 ${
+                                    activeFilter === filter
+                                        ? 'bg-white text-gray-900 shadow-sm'
+                                        : 'text-gray-500 hover:text-gray-700'
+                                }`}
                             >
                                 {filter}
+                                <span className={`text-[11px] tabular-nums px-1.5 py-px rounded-md ${
+                                    activeFilter === filter
+                                        ? 'bg-gray-100 text-gray-600'
+                                        : 'bg-gray-200/60 text-gray-500'
+                                }`}>
+                                    {filterCounts[filter] ?? 0}
+                                </span>
                             </button>
                         ))}
                     </div>
                 </div>
 
-                {/* Bookings Table */}
+                {/* Table */}
                 <div className="overflow-x-auto">
-                    <table className="w-full">
-                        <thead className="bg-gray-50">
-                            <tr>
-                                <th className="px-3 py-3.5 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Booking ID</th>
-                                <th className="px-3 py-3.5 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Customer</th>
-                                <th className="px-3 py-3.5 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Vehicle</th>
-                                <th className="px-3 py-3.5 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Start Date</th>
-                                <th className="px-3 py-3.5 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">End Date</th>
-                                <th className="px-3 py-3.5 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Amount</th>
-                                <th className="px-3 py-3.5 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Status</th>
-                                <th className="px-3 py-3.5 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-100">
-                            {filteredBookings.map((booking) => (
-                                <tr key={booking.id} className="hover:bg-gray-50/50 transition-colors">
-                                    <td className="px-3 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">{booking.id}</td>
-                                    <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-700">{booking.customer}</td>
-                                    <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-700">{booking.vehicle}</td>
-                                    <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-700">{booking.startDate}</td>
-                                    <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-700">{booking.endDate}</td>
-                                    <td className="px-3 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">{booking.amount}</td>
-                                    <td className="px-3 py-4 whitespace-nowrap text-center">
-                                        <span className={`inline-block w-28 py-1 rounded-full text-xs font-bold uppercase border ${STATUS_STYLES[booking.status]}`}>
-                                            {booking.status}
-                                        </span>
-                                    </td>
-                                    <td className="px-3 py-4 whitespace-nowrap text-center">
-                                        <button
-                                            onClick={() => setViewBooking(booking)}
-                                            className="px-4 py-1.5 bg-gray-500 text-white text-xs font-bold rounded-lg hover:bg-gray-600 transition-colors"
-                                        >
-                                            View
-                                        </button>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-
-                    {filteredBookings.length === 0 && (
-                        <div className="px-6 py-12 text-center">
-                            <p className="text-gray-400 text-sm">No bookings found for this filter.</p>
+                    {isLoading ? (
+                        <div className="p-16 text-center">
+                            <div className="inline-flex items-center gap-3 text-gray-400">
+                                <div className="w-5 h-5 border-2 border-gray-300 border-t-gray-600 rounded-full animate-spin" />
+                                <span className="text-sm">Loading bookings...</span>
+                            </div>
                         </div>
+                    ) : paginatedBookings.length === 0 ? (
+                        <div className="px-6 py-20 text-center">
+                            <div className="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center mx-auto mb-3">
+                                <FaCalendarAlt className="w-5 h-5 text-gray-400" />
+                            </div>
+                            <p className="text-sm font-medium text-gray-500 mb-0.5">No bookings found</p>
+                            <p className="text-xs text-gray-400">
+                                {searchQuery ? 'Try adjusting your search query.' : 'No bookings match the selected filter.'}
+                            </p>
+                        </div>
+                    ) : (
+                        <table className="w-full">
+                            <thead>
+                                <tr className="border-b border-gray-100">
+                                    {['Booking ID', 'Customer', 'Vehicle', 'Start Date', 'End Date', 'Price', 'Status', ''].map(h => (
+                                        <th key={h || 'actions'} className={`px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider ${
+                                            h === 'Status' || h === '' ? 'text-center' : 'text-left'
+                                        }`}>
+                                            {h}
+                                        </th>
+                                    ))}
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-50">
+                                {paginatedBookings.map((booking) => {
+                                    const style = STATUS_STYLES[booking.status];
+                                    return (
+                                        <tr key={booking.id} className="hover:bg-gray-50/80 transition-colors">
+                                            <td className="px-6 py-4">
+                                                <span className="text-sm font-mono font-medium text-gray-900">{booking.id}</span>
+                                            </td>
+                                            <td className="px-6 py-4 text-sm text-gray-700">{booking.customer}</td>
+                                            <td className="px-6 py-4 text-sm text-gray-500">{booking.vehicle}</td>
+                                            <td className="px-6 py-4 text-sm text-gray-500">{formatTableDate(booking.startDate)}</td>
+                                            <td className="px-6 py-4 text-sm text-gray-500">{formatTableDate(booking.endDate)}</td>
+                                            <td className="px-6 py-4">
+                                                {booking.discountedPrice ? (
+                                                    <div className="flex flex-col gap-0.5">
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="text-[13px] text-gray-400 line-through decoration-gray-300">{booking.amount}</span>
+                                                            <span className="text-[10px] font-medium text-emerald-600 bg-emerald-50 ring-1 ring-emerald-200 px-1.5 py-px rounded-full leading-tight">
+                                                                -{booking.discountApplied}
+                                                            </span>
+                                                        </div>
+                                                        <span className="text-sm font-semibold text-gray-900">{booking.discountedPrice}</span>
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-sm font-medium text-gray-900">{booking.amount}</span>
+                                                )}
+                                            </td>
+                                            <td className="px-6 py-4 text-center">
+                                                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${style.badge}`}>
+                                                    <span className={`w-1.5 h-1.5 rounded-full ${style.dot}`} />
+                                                    {booking.status}
+                                                </span>
+                                            </td>
+                                            <td className="px-6 py-4 text-center">
+                                                <button
+                                                    onClick={() => setViewBooking(booking)}
+                                                    className="text-sm font-medium text-blue-600 hover:text-blue-800 transition-colors"
+                                                >
+                                                    View
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
                     )}
                 </div>
+
+                {/* Pagination */}
+                {!isLoading && filteredBookings.length > 0 && (
+                    <div className="px-6 py-3.5 border-t border-gray-100 flex items-center justify-between">
+                        <p className="text-sm text-gray-500">
+                            Showing <span className="font-medium text-gray-700">{(currentPage - 1) * ITEMS_PER_PAGE + 1}</span>
+                            {' '}&ndash;{' '}
+                            <span className="font-medium text-gray-700">{Math.min(currentPage * ITEMS_PER_PAGE, filteredBookings.length)}</span>
+                            {' '}of{' '}
+                            <span className="font-medium text-gray-700">{filteredBookings.length}</span>
+                        </p>
+                        {totalPages > 1 && (
+                            <div className="flex items-center gap-1">
+                                <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}
+                                    className="px-3 py-1.5 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                                    Previous
+                                </button>
+                                {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                                    <button key={page} onClick={() => setCurrentPage(page)}
+                                        className={`w-8 h-8 text-sm font-medium rounded-lg transition-colors ${
+                                            currentPage === page ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-100'
+                                        }`}>
+                                        {page}
+                                    </button>
+                                ))}
+                                <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}
+                                    className="px-3 py-1.5 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                                    Next
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
 
-            {/* View Reservation Details Modal */}
+            {/* Modals */}
             {viewBooking && (
-                <ViewReservationModal
+                <ViewBookingModal
                     booking={viewBooking}
                     onClose={() => setViewBooking(null)}
                     onReject={(booking) => { setViewBooking(null); setRejectBooking(booking); }}
                     onApprove={(booking) => { setViewBooking(null); setApproveBooking(booking); }}
                 />
             )}
-
-            {/* Reject Reservation Modal */}
             {rejectBooking && (
-                <RejectReservationModal
+                <RejectBookingModal
                     booking={rejectBooking}
                     onClose={() => setRejectBooking(null)}
                     onCancel={() => { setRejectBooking(null); setViewBooking(rejectBooking); }}
@@ -306,10 +412,8 @@ export default function BookingsPage() {
                     }}
                 />
             )}
-
-            {/* Approve Confirmation Modal */}
             {approveBooking && (
-                <ApproveConfirmationModal
+                <ApproveBookingModal
                     booking={approveBooking}
                     onClose={() => setApproveBooking(null)}
                     onCancel={() => { setApproveBooking(null); setViewBooking(approveBooking); }}
@@ -319,340 +423,7 @@ export default function BookingsPage() {
                     }}
                 />
             )}
-
-            {/* Success Confirmation Modal */}
-            {successMessage && (
-                <SuccessModal
-                    message={successMessage}
-                    onClose={() => setSuccessMessage('')}
-                />
-            )}
         </div>
         </RoleGuard>
-    );
-}
-
-
-/* ───────────────────────────── View Reservation Details Modal ───────────────────────────── */
-function ViewReservationModal({ booking, onClose, onReject, onApprove }: {
-    booking: Booking;
-    onClose: () => void;
-    onReject: (booking: Booking) => void;
-    onApprove: (booking: Booking) => void;
-}) {
-    // Format date for display
-    const formatDate = (dateStr: string) => {
-        const date = new Date(dateStr);
-        return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-    };
-
-    const isPending = booking.status === 'Pending';
-
-    const statusBadgeStyle: Record<string, string> = {
-        Pending: 'bg-[#6b4c3b] text-white',
-        Active: 'bg-blue-500 text-white',
-        Completed: 'bg-green-500 text-white',
-        Cancelled: 'bg-red-500 text-white',
-        Rejected: 'bg-red-500 text-white',
-    };
-
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose}></div>
-            <div className="relative bg-gray-100 rounded-2xl shadow-2xl w-full max-w-2xl animate-[fadeInScale_0.3s_ease-out]">
-                {/* Close (X) Button */}
-                <button
-                    onClick={onClose}
-                    className="absolute top-4 right-4 z-10 p-1.5 bg-white rounded-full shadow-sm hover:bg-gray-100 transition-colors"
-                >
-                    <FaTimes className="w-4 h-4 text-gray-500" />
-                </button>
-
-                <div className="p-5 space-y-4">
-                    {/* Customer Info Card */}
-                    <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-200">
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                                <FaUser className="w-4 h-4 text-gray-500" />
-                                <h3 className="text-lg font-bold text-gray-900">Customer Info</h3>
-                            </div>
-                            <span className={`inline-block px-4 py-1 rounded-full text-xs font-bold ${statusBadgeStyle[booking.status] || 'bg-gray-500 text-white'}`}>
-                                {booking.status}
-                            </span>
-                        </div>
-                        <div className="flex items-center gap-3 mt-4">
-                            <div className="w-11 h-11 bg-blue-500 rounded-full flex items-center justify-center">
-                                <FaUser className="w-5 h-5 text-white" />
-                            </div>
-                            <div>
-                                <p className="text-sm font-bold text-gray-900">{booking.customer}</p>
-                                <p className="text-xs text-gray-500">{booking.role}</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Rental Schedule & Payment Row */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {/* Rental Schedule Card */}
-                        <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-200">
-                            <h3 className="text-lg font-bold text-gray-900 mb-4">Rental Schedule</h3>
-                            <div className="space-y-4">
-                                {/* Start / End Date Row */}
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div className="flex items-start gap-2.5">
-                                        <FaCalendarAlt className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
-                                        <div>
-                                            <p className="text-sm font-bold text-gray-900">Start Date</p>
-                                            <p className="text-sm text-gray-600">{formatDate(booking.startDate)}</p>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-start gap-2.5">
-                                        <FaCalendarAlt className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
-                                        <div>
-                                            <p className="text-sm font-bold text-gray-900">End Date</p>
-                                            <p className="text-sm text-gray-600">{formatDate(booking.endDate)}</p>
-                                        </div>
-                                    </div>
-                                </div>
-                                {/* Start / End Time Row */}
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div className="flex items-start gap-2.5">
-                                        <FaClock className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
-                                        <div>
-                                            <p className="text-sm font-bold text-gray-900">Start Time</p>
-                                            <p className="text-sm text-gray-600">{booking.startTime || 'N/A'}</p>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-start gap-2.5">
-                                        <FaClock className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
-                                        <div>
-                                            <p className="text-sm font-bold text-gray-900">End Time</p>
-                                            <p className="text-sm text-gray-600">{booking.endTime || 'N/A'}</p>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div className="border-t border-gray-900 pt-3 space-y-3">
-                                    <div className="flex items-start gap-2.5">
-                                        <FaMapMarkerAlt className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
-                                        <div>
-                                            <p className="text-sm font-bold text-gray-900">Pick-Up Location</p>
-                                            <p className="text-sm text-gray-600">{booking.pickUpLocation || 'N/A'}</p>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-start gap-2.5">
-                                        <FaFileAlt className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
-                                        <div>
-                                            <p className="text-sm font-bold text-gray-900">Purpose</p>
-                                            <p className="text-sm text-gray-600">{booking.purpose || 'N/A'}</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Payment Card */}
-                        <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-200">
-                            <h3 className="text-lg font-bold text-gray-900 mb-4">Payment</h3>
-                            <div className="space-y-4">
-                                <div className="flex items-start gap-2.5">
-                                    <FaMoneyBillWave className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
-                                    <div>
-                                        <p className="text-sm font-bold text-gray-900">Total Cost</p>
-                                        <p className="text-sm text-gray-600">{booking.totalCost || booking.amount}</p>
-                                    </div>
-                                </div>
-                                <div className="flex items-start gap-2.5">
-                                    <FaMoneyBillWave className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
-                                    <div>
-                                        <p className="text-sm font-bold text-gray-900">Reservation fee</p>
-                                        <p className="text-sm text-gray-600">{booking.reservationFee || 'N/A'}</p>
-                                    </div>
-                                </div>
-                                <div className="border-t border-gray-900 pt-3">
-                                    <div className="flex items-start gap-2.5">
-                                        <FaHashtag className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
-                                        <div>
-                                            <p className="text-sm font-bold text-gray-900">Reference Number</p>
-                                            <p className="text-sm text-gray-600">{booking.referenceNumber || 'N/A'}</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Submitted Documents Card */}
-                    <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-200">
-                        <h3 className="text-lg font-bold text-gray-900 mb-4">Submitted Documents</h3>
-                        <div className="grid grid-cols-2 gap-3">
-                            {[
-                                { label: 'Government-issued ID', type: 'photo' },
-                                { label: "Driver's License", type: 'photo' },
-                                { label: 'Proof of Payment', type: 'photo' },
-                                { label: 'Signed Contract Agreement', type: 'photo' },
-                            ].map((doc) => (
-                                <div key={doc.label} className="flex items-center gap-2 bg-gray-50 rounded-lg p-3 border border-gray-200">
-                                    <FaFileAlt className="w-4 h-4 text-blue-500 flex-shrink-0" />
-                                    <span className="text-xs font-medium text-gray-700 flex-1 leading-tight">{doc.label}</span>
-                                    <button className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 font-medium whitespace-nowrap">
-                                        <FaSearch className="w-2.5 h-2.5" />
-                                        View Photo
-                                    </button>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-
-                {/* Footer Actions */}
-                <div className="flex justify-center gap-3 px-5 py-3">
-                    {isPending ? (
-                        <>
-                            <button
-                                onClick={() => onReject(booking)}
-                                className="px-8 py-2.5 bg-red-500 text-white text-sm font-bold rounded-full hover:bg-red-600 transition-colors"
-                            >
-                                Reject
-                            </button>
-                            <button
-                                onClick={() => onApprove(booking)}
-                                className="px-8 py-2.5 bg-green-500 text-white text-sm font-bold rounded-full hover:bg-green-600 transition-colors"
-                            >
-                                Approve
-                            </button>
-                        </>
-                    ) : (
-                        <button
-                            onClick={onClose}
-                            className="px-8 py-2.5 bg-red-500 text-white text-sm font-bold rounded-full hover:bg-red-600 transition-colors"
-                        >
-                            Close
-                        </button>
-                    )}
-                </div>
-            </div>
-        </div>
-    );
-}
-
-
-/* ───────────────────────────── Reject Reservation Modal ───────────────────────────── */
-function RejectReservationModal({ booking, onClose, onCancel, onConfirm }: {
-    booking: Booking;
-    onClose: () => void;
-    onCancel: () => void;
-    onConfirm: (reason: string) => void;
-}) {
-    const [reason, setReason] = useState('');
-
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-            <div className="absolute inset-0 bg-black/40" onClick={onClose}></div>
-            <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 animate-[fadeInScale_0.3s_ease-out]">
-                {/* Header */}
-                <div className="flex items-start justify-between px-6 py-5">
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
-                            <FaExclamationTriangle className="w-5 h-5 text-red-500" />
-                        </div>
-                        <div>
-                            <h2 className="text-xl font-bold text-gray-900">Reject Reservation</h2>
-                            <p className="text-sm text-gray-500">Booking ID: {booking.id}</p>
-                        </div>
-                    </div>
-                    <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600 transition-colors">
-                        <FaTimes className="w-5 h-5" />
-                    </button>
-                </div>
-
-                {/* Reason */}
-                <div className="px-6 pb-5">
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">Reason for Rejection</label>
-                    <textarea
-                        value={reason}
-                        onChange={(e) => setReason(e.target.value)}
-                        placeholder="Please provide a detailed reason for rejecting this reservation..."
-                        rows={4}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none resize-none"
-                    />
-                </div>
-
-                {/* Actions */}
-                <div className="flex justify-end gap-3 px-6 py-4 border-t border-gray-200">
-                    <button
-                        onClick={onCancel}
-                        className="px-5 py-2 bg-red-500 text-white text-sm font-bold rounded-lg hover:bg-red-600 transition-colors"
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        onClick={() => onConfirm(reason)}
-                        className="px-5 py-2 bg-gray-900 text-white text-sm font-bold rounded-lg hover:bg-gray-800 transition-colors disabled:opacity-50"
-                        disabled={!reason.trim()}
-                    >
-                        Confirm
-                    </button>
-                </div>
-            </div>
-        </div>
-    );
-}
-
-
-/* ───────────────────────────── Approve Confirmation Modal ───────────────────────────── */
-function ApproveConfirmationModal({ booking, onClose, onCancel, onConfirm }: {
-    booking: Booking;
-    onClose: () => void;
-    onCancel: () => void;
-    onConfirm: () => void;
-}) {
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-            <div className="absolute inset-0 bg-black/40" onClick={onClose}></div>
-            <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 p-6 animate-[fadeInScale_0.3s_ease-out]">
-                <h3 className="text-lg font-bold text-gray-900 mb-2">Are you sure you want to approve reservation?</h3>
-                <p className="text-sm text-gray-500 mb-6">
-                    Please make sure all the information is correct before proceeding. This action cannot be undone.
-                </p>
-
-                <div className="flex justify-end gap-3">
-                    <button
-                        onClick={onCancel}
-                        className="px-5 py-2 bg-red-500 text-white text-sm font-bold rounded-lg hover:bg-red-600 transition-colors"
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        onClick={onConfirm}
-                        className="px-5 py-2 bg-green-500 text-white text-sm font-bold rounded-lg hover:bg-green-600 transition-colors"
-                    >
-                        Confirm
-                    </button>
-                </div>
-            </div>
-        </div>
-    );
-}
-
-
-/* ───────────────────────────── Success Confirmation Modal ───────────────────────────── */
-function SuccessModal({ message, onClose }: { message: string; onClose: () => void }) {
-    return (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center">
-            <div className="absolute inset-0 bg-black/30" onClick={onClose}></div>
-            <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 p-8 text-center animate-[fadeInScale_0.3s_ease-out]">
-                <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <FaCheckCircle className="w-8 h-8 text-green-500" />
-                </div>
-                <h3 className="text-lg font-bold text-gray-900 mb-1">Operation Completed</h3>
-                <p className="text-sm text-gray-500 mb-5">{message}</p>
-                <button
-                    onClick={onClose}
-                    className="px-6 py-2.5 bg-gray-900 text-white text-sm font-semibold rounded-lg hover:bg-gray-800 transition-colors"
-                >
-                    Done
-                </button>
-            </div>
-        </div>
     );
 }
