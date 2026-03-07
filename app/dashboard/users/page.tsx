@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import RoleGuard from '../../components/dashboard/RoleGuard';
 import { supabase } from '../../lib/supabase';
 import { logActivity } from '../../lib/logActivity';
-import { FaSearch, FaEdit, FaPlus, FaSpinner, FaExclamationCircle, FaUserCircle } from 'react-icons/fa';
+import { FaSearch, FaEdit, FaPlus, FaSpinner, FaExclamationCircle, FaUserCircle, FaCheckCircle } from 'react-icons/fa';
 import { User, UserRole, UserFormData, FilterTab } from './types';
 import AddUserModal from './components/AddUserModal';
 import EditUserModal from './components/EditUserModal';
@@ -77,6 +77,7 @@ export default function UsersPage() {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [formData, setFormData] = useState<UserFormData>({ name: '', email: '', contactNumber: '', role: 'Client', password: '' });
     const [currentPage, setCurrentPage] = useState(1);
+    const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
     // ─── Data Fetching ───────────────────────────────────────────
 
@@ -130,24 +131,45 @@ export default function UsersPage() {
     const handleAddUser = async () => {
         setIsSubmitting(true);
         setError(null);
+        setSuccessMessage(null);
         try {
             const supabaseRole = ROLE_MAP[formData.role] ?? 'customer';
             const { data: roleRows } = await supabase.from('user_roles').select('role_id').eq('role_name', supabaseRole).limit(1);
             const roleId = roleRows?.[0]?.role_id ?? null;
             const nameParts = formData.name.trim().split(/\s+/);
-            const { data: inserted, error: insertErr } = await supabase
-                .from('users')
-                .insert([{ email: formData.email, first_name: nameParts[0] ?? '', last_name: nameParts.slice(1).join(' ') ?? '', phone_number: formData.contactNumber, role_id: roleId }])
-                .select(`user_id, email, first_name, last_name, phone_number, created_at, user_roles ( role_name )`)
-                .single();
-            if (insertErr) throw insertErr;
-            setUsers(prev => [...prev, toDisplayUser(inserted)]);
+
+            // Get current session token for backend auth
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session?.access_token) throw new Error('Not authenticated');
+
+            // Call backend API to create auth user + public profile
+            const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3001'}/api/users`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${session.access_token}`,
+                },
+                body: JSON.stringify({
+                    email: formData.email,
+                    password: formData.password,
+                    firstName: nameParts[0] ?? '',
+                    lastName: nameParts.slice(1).join(' ') ?? '',
+                    phoneNumber: formData.contactNumber,
+                    roleId,
+                }),
+            });
+
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || 'Failed to create user');
+
+            setUsers(prev => [...prev, toDisplayUser(result.user)]);
             logActivity({ activity: `Created user ${formData.email}`, category: 'user', severity: 'info', status: 'success' });
             setShowAddModal(false);
             resetForm();
+            setSuccessMessage(`User "${formData.email}" has been created successfully.`);
         } catch (err) {
             console.error('Error creating user:', err);
-            setError('Failed to create user. Please try again.');
+            setError(err instanceof Error ? err.message : 'Failed to create user. Please try again.');
         } finally {
             setIsSubmitting(false);
         }
@@ -157,6 +179,7 @@ export default function UsersPage() {
         if (!selectedUser) return;
         setIsSubmitting(true);
         setError(null);
+        setSuccessMessage(null);
         try {
             const supabaseRole = ROLE_MAP[formData.role] ?? 'customer';
             const { data: roleRows } = await supabase.from('user_roles').select('role_id').eq('role_name', supabaseRole).limit(1);
@@ -174,6 +197,7 @@ export default function UsersPage() {
             setShowEditModal(false);
             setSelectedUser(null);
             resetForm();
+            setSuccessMessage(`User "${formData.email}" has been updated successfully.`);
         } catch (err) {
             console.error('Error updating user:', err);
             setError('Failed to update user. Please try again.');
@@ -182,22 +206,33 @@ export default function UsersPage() {
         }
     };
 
-    const handleResetPassword = async () => {
+    const handleResetPassword = async (newPassword: string) => {
         if (!selectedUser) return;
         setIsSubmitting(true);
         setError(null);
+        setSuccessMessage(null);
         try {
-            const { error: resetErr } = await supabase.auth.resetPasswordForEmail(
-                selectedUser.email,
-                { redirectTo: `${window.location.origin}/reset-password` }
-            );
-            if (resetErr) throw resetErr;
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session?.access_token) throw new Error('Not authenticated');
+
+            const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3001'}/api/users/${selectedUser.id}/reset-password`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${session.access_token}`,
+                },
+                body: JSON.stringify({ password: newPassword }),
+            });
+
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || 'Failed to reset password');
+
             setShowResetPasswordModal(false);
             setSelectedUser(null);
-            alert('Password reset email sent successfully!');
+            setSuccessMessage('Password has been reset successfully.');
         } catch (err) {
             console.error('Error resetting password:', err);
-            setError('Failed to reset password. Please try again.');
+            setError(err instanceof Error ? err.message : 'Failed to reset password. Please try again.');
         } finally {
             setIsSubmitting(false);
         }
@@ -233,6 +268,18 @@ export default function UsersPage() {
                         <FaPlus className="w-4 h-4" /> Add Staff
                     </button>
                 </div>
+
+                {/* Success Alert */}
+                {successMessage && (
+                    <div className="bg-green-50 border border-green-200 rounded-2xl p-4 flex items-start gap-3">
+                        <FaCheckCircle className="w-5 h-5 text-green-600 mt-0.5 shrink-0" />
+                        <div className="flex-1">
+                            <h3 className="font-bold text-green-900 mb-1">Success</h3>
+                            <p className="text-sm text-green-700">{successMessage}</p>
+                        </div>
+                        <button onClick={() => setSuccessMessage(null)} className="text-green-600 hover:text-green-800 font-bold cursor-pointer">✕</button>
+                    </div>
+                )}
 
                 {/* Error Alert */}
                 {error && (

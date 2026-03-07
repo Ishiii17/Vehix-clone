@@ -8,7 +8,7 @@ interface Props {
     isOpen: boolean;
     user: User | null;
     onClose: () => void;
-    onSubmit: () => void;
+    onSubmit: (newPassword: string) => void;
     isSubmitting: boolean;
     error: string | null;
 }
@@ -53,7 +53,7 @@ export default function ResetPasswordModal({ isOpen, user, onClose, onSubmit, is
         e.preventDefault();
         if (newPassword !== confirmPassword) return;
         if (!validatePassword(newPassword)) return;
-        onSubmit();
+        onSubmit(newPassword);
     };
 
     const validation = getPasswordValidation(newPassword);
