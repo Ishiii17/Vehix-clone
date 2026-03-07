@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { FaSearch, FaFilter, FaPlus, FaEye, FaCheckCircle, FaCalendarAlt, FaWrench } from 'react-icons/fa';
 import { MaintenanceRecord } from '../types';
 
@@ -12,20 +12,24 @@ export default function MaintenanceRecordsTab({ maintenanceRecords, onAddRecord,
     const [currentPage, setCurrentPage] = useState(1);
 
 
-    const stats = {
-        completed: maintenanceRecords.filter(r => r.status === 'Completed').length,
-        scheduled: maintenanceRecords.filter(r => r.status === 'Scheduled').length,
-        overdue: maintenanceRecords.filter(r => r.status === 'Overdue').length,
-    };
+    const stats = useMemo(() => {
+        let completed = 0, scheduled = 0, overdue = 0;
+        for (const r of maintenanceRecords) {
+            if (r.status === 'Completed') completed++;
+            else if (r.status === 'Scheduled') scheduled++;
+            else if (r.status === 'Overdue') overdue++;
+        }
+        return { completed, scheduled, overdue };
+    }, [maintenanceRecords]);
 
-
-    const filteredRecords = maintenanceRecords.filter(r => {
+    const filteredRecords = useMemo(() => maintenanceRecords.filter(r => {
         const matchesStatus = filterStatus === 'All' || r.status === filterStatus;
-        const matchesSearch = r.vehicleName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            r.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            r.licensePlate.toLowerCase().includes(searchQuery.toLowerCase());
+        const q = searchQuery.toLowerCase();
+        const matchesSearch = r.vehicleName.toLowerCase().includes(q) ||
+            r.id.toLowerCase().includes(q) ||
+            r.licensePlate.toLowerCase().includes(q);
         return matchesStatus && matchesSearch;
-    });
+    }), [maintenanceRecords, filterStatus, searchQuery]);
 
     // eslint-disable-next-line react-hooks/set-state-in-effect
     useEffect(() => { setCurrentPage(1); }, [filterStatus, searchQuery]);
