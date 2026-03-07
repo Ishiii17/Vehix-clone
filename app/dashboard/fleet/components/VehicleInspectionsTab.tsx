@@ -1,11 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { FaSearch, FaFilter, FaPlus, FaEye } from 'react-icons/fa';
 import { InspectionRecord, VehicleData } from '../types';
 
+const ITEMS_PER_PAGE = 10;
+
 export default function VehicleInspectionsTab({ inspections, onViewInspection, onChangeStatus, onAddInspection }: { inspections: InspectionRecord[]; onViewInspection: (i: InspectionRecord) => void; onChangeStatus: (v: VehicleData) => void; onAddInspection: () => void }) {
     const [searchQuery, setSearchQuery] = useState('');
+    const [currentPage, setCurrentPage] = useState(1);
 
 
     const filteredInspections = inspections.filter(i =>
@@ -13,6 +16,12 @@ export default function VehicleInspectionsTab({ inspections, onViewInspection, o
         i.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
         i.licensePlate.toLowerCase().includes(searchQuery.toLowerCase())
     );
+
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    useEffect(() => { setCurrentPage(1); }, [searchQuery]);
+
+    const totalPages = Math.ceil(filteredInspections.length / ITEMS_PER_PAGE);
+    const paginatedInspections = filteredInspections.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
 
     const getStatusStyle = (status: string) => {
@@ -66,7 +75,7 @@ export default function VehicleInspectionsTab({ inspections, onViewInspection, o
 
             {/* Inspection Cards Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {filteredInspections.map((inspection) => (
+                {paginatedInspections.map((inspection) => (
                     <div key={inspection.id} className={`bg-white rounded-lg shadow-sm border border-gray-200 border-l-4 p-5 ${getBorderStyle(inspection.status)}`}>
                         <div className="flex justify-between items-start mb-1">
                             <div>
@@ -102,6 +111,32 @@ export default function VehicleInspectionsTab({ inspections, onViewInspection, o
                     </div>
                 ))}
             </div>
+
+            {filteredInspections.length > 0 && totalPages > 1 && (
+                <div className="flex items-center justify-between">
+                    <p className="text-sm text-gray-500">
+                        Showing {(currentPage - 1) * ITEMS_PER_PAGE + 1}&ndash;{Math.min(currentPage * ITEMS_PER_PAGE, filteredInspections.length)} of {filteredInspections.length}
+                    </p>
+                    <div className="flex items-center gap-1">
+                        <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}
+                            className="px-3 py-1.5 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                            Previous
+                        </button>
+                        {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                            <button key={page} onClick={() => setCurrentPage(page)}
+                                className={`w-8 h-8 text-sm font-medium rounded-lg transition-colors ${
+                                    currentPage === page ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-100'
+                                }`}>
+                                {page}
+                            </button>
+                        ))}
+                        <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}
+                            className="px-3 py-1.5 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                            Next
+                        </button>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

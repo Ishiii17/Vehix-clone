@@ -5,6 +5,7 @@ import { FaCalendarAlt, FaSearch, FaDownload } from 'react-icons/fa';
 import { LuCalendarDays, LuActivity, LuClock, LuCircleCheckBig } from 'react-icons/lu';
 import RoleGuard from '../../components/dashboard/RoleGuard';
 import { supabase } from '../../lib/supabase';
+import { logActivity } from '../../lib/logActivity';
 import { Booking, BookingStatus, FilterTab, STATUS_STYLES } from './types';
 import ViewBookingModal from './components/ViewBookingModal';
 import RejectBookingModal from './components/RejectBookingModal';
@@ -115,6 +116,7 @@ export default function BookingsPage() {
             return;
         }
         showToast(`Booking ${booking.id} approved successfully`, 'success');
+        logActivity({ activity: `Approved booking ${booking.id}`, category: 'booking', severity: 'info', status: 'success' });
         fetchBookings();
     }
 
@@ -130,6 +132,7 @@ export default function BookingsPage() {
             return;
         }
         showToast(`Booking ${booking.id} has been rejected`, 'success');
+        logActivity({ activity: `Rejected booking ${booking.id}`, category: 'booking', severity: 'warning', status: 'success' });
         fetchBookings();
     }
 

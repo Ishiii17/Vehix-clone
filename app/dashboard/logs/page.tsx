@@ -160,11 +160,14 @@ function FilterDropdown({ label, options, value, onChange, dotColors, buttonStyl
 }
 
 
+const ITEMS_PER_PAGE = 15;
+
 export default function SystemLogsPage() {
   const [categoryFilter, setCategoryFilter] = useState('');
   const [severityFilter, setSeverityFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
     async function fetchLogs() {
@@ -209,6 +212,12 @@ export default function SystemLogsPage() {
     if (statusFilter && log.status !== statusFilter) return false;
     return true;
   }), [categoryFilter, severityFilter, statusFilter, logs]);
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { setCurrentPage(1); }, [categoryFilter, severityFilter, statusFilter]);
+
+  const totalPages = Math.ceil(filteredLogs.length / ITEMS_PER_PAGE);
+  const paginatedLogs = filteredLogs.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
   return (
     <RoleGuard requiredModule="system-logs">
@@ -255,12 +264,12 @@ export default function SystemLogsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {filteredLogs.length === 0 ? (
+              {paginatedLogs.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="text-center py-12 text-gray-400 text-base">No logs match the selected filters.</td>
                 </tr>
               ) : (
-                filteredLogs.map(log => (
+                paginatedLogs.map(log => (
                   <tr key={log.id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-5 py-4 text-sm text-gray-600 whitespace-nowrap">{log.timestamp}</td>
                     <td className="px-3 py-4 text-center">
@@ -286,6 +295,37 @@ export default function SystemLogsPage() {
               )}
             </tbody>
           </table>
+          {filteredLogs.length > 0 && (
+            <div className="px-5 py-3.5 border-t border-gray-200 flex items-center justify-between">
+              <p className="text-sm text-gray-500">
+                Showing <span className="font-medium text-gray-700">{(currentPage - 1) * ITEMS_PER_PAGE + 1}</span>
+                {' '}&ndash;{' '}
+                <span className="font-medium text-gray-700">{Math.min(currentPage * ITEMS_PER_PAGE, filteredLogs.length)}</span>
+                {' '}of{' '}
+                <span className="font-medium text-gray-700">{filteredLogs.length}</span>
+              </p>
+              {totalPages > 1 && (
+                <div className="flex items-center gap-1">
+                  <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}
+                    className="px-3 py-1.5 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                    Previous
+                  </button>
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                    <button key={page} onClick={() => setCurrentPage(page)}
+                      className={`w-8 h-8 text-sm font-medium rounded-lg transition-colors ${
+                        currentPage === page ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-100'
+                      }`}>
+                      {page}
+                    </button>
+                  ))}
+                  <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}
+                    className="px-3 py-1.5 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                    Next
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </RoleGuard>

@@ -218,15 +218,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
-    setIsLoading(true);
     try {
-      await supabase.auth.signOut();
       setUser(null);
+      await supabase.auth.signOut();
       router.push('/login');
     } catch (error) {
       console.error('Logout error:', error);
-    } finally {
-      setIsLoading(false);
     }
   }, [router]);
 

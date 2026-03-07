@@ -3,6 +3,7 @@ import "./globals.css";
 import ClientLayoutWrapper from "./components/ClientLayoutWrapper";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://vehix.queenrentacarcebu.com'),
   title: "Vehix",
   description: "Car rental booking and fleet management system for Queen Rent A Car Cebu. Book your perfect vehicle today.",
   keywords: ["car rental", "cebu", "vehicle booking", "fleet management", "rent a car"],

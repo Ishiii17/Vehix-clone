@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { FaSearch, FaFilter, FaEdit, FaPlus, FaEye } from 'react-icons/fa';
 import { VehicleData, VEHICLE_STATUS_STYLES } from '../types';
 
@@ -21,6 +21,9 @@ export default function VehicleManagementTab({
     onMaintenanceVehicle: (v: VehicleData) => void;
     vehicles: VehicleData[];
 }) {
+    const ITEMS_PER_PAGE = 10;
+    const [currentPage, setCurrentPage] = useState(1);
+
     const filteredVehicles = useMemo(() =>
         vehicles.filter(v => {
             const q = searchQuery.toLowerCase();
@@ -33,6 +36,12 @@ export default function VehicleManagementTab({
         }),
         [searchQuery, vehicles]
     );
+
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    useEffect(() => { setCurrentPage(1); }, [searchQuery]);
+
+    const totalPages = Math.ceil(filteredVehicles.length / ITEMS_PER_PAGE);
+    const paginatedVehicles = filteredVehicles.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
 
     return (
@@ -81,7 +90,7 @@ export default function VehicleManagementTab({
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
-                            {filteredVehicles.map((vehicle) => (
+                            {paginatedVehicles.map((vehicle) => (
                                 <tr key={vehicle.id} className="hover:bg-gray-50/50 transition-colors">
                                     <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">{vehicle.id}</td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{vehicle.brand}</td>
@@ -118,6 +127,33 @@ export default function VehicleManagementTab({
                         </tbody>
                     </table>
                 </div>
+                {filteredVehicles.length > 0 && (
+                    <div className="px-6 py-3.5 border-t border-gray-200 flex items-center justify-between">
+                        <p className="text-sm text-gray-500">
+                            Showing {(currentPage - 1) * ITEMS_PER_PAGE + 1}&ndash;{Math.min(currentPage * ITEMS_PER_PAGE, filteredVehicles.length)} of {filteredVehicles.length}
+                        </p>
+                        {totalPages > 1 && (
+                            <div className="flex items-center gap-1">
+                                <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}
+                                    className="px-3 py-1.5 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                                    Previous
+                                </button>
+                                {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                                    <button key={page} onClick={() => setCurrentPage(page)}
+                                        className={`w-8 h-8 text-sm font-medium rounded-lg transition-colors ${
+                                            currentPage === page ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-100'
+                                        }`}>
+                                        {page}
+                                    </button>
+                                ))}
+                                <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}
+                                    className="px-3 py-1.5 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                                    Next
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
         </div>
     );

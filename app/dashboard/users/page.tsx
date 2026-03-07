@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import RoleGuard from '../../components/dashboard/RoleGuard';
 import { supabase } from '../../lib/supabase';
+import { logActivity } from '../../lib/logActivity';
 import { FaSearch, FaEdit, FaPlus, FaSpinner, FaExclamationCircle, FaUserCircle } from 'react-icons/fa';
 import { User, UserRole, UserFormData, FilterTab } from './types';
 import AddUserModal from './components/AddUserModal';
@@ -120,6 +121,7 @@ export default function UsersPage() {
                 .single();
             if (insertErr) throw insertErr;
             setUsers(prev => [...prev, toDisplayUser(inserted)]);
+            logActivity({ activity: `Created user ${formData.email}`, category: 'user', severity: 'info', status: 'success' });
             setShowAddModal(false);
             resetForm();
         } catch (err) {
@@ -147,6 +149,7 @@ export default function UsersPage() {
                 .single();
             if (updateErr) throw updateErr;
             setUsers(prev => prev.map(u => u.id === selectedUser.id ? toDisplayUser(updated) : u));
+            logActivity({ activity: `Updated user ${formData.email}`, category: 'user', severity: 'info', status: 'success' });
             setShowEditModal(false);
             setSelectedUser(null);
             resetForm();

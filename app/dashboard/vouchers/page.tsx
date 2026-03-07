@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import RoleGuard from '../../components/dashboard/RoleGuard';
 import { supabase } from '../../lib/supabase';
+import { logActivity } from '../../lib/logActivity';
 import { Voucher, CreateVoucherForm, STATUS_COLORS } from './types';
 import CreateVoucherModal from './components/CreateVoucherModal';
 import ViewVoucherModal from './components/ViewVoucherModal';
@@ -106,6 +107,7 @@ export default function VouchersPage() {
                 status: 'active',
             });
             if (error) { console.error('Create voucher error:', error); setSaveError(error.message); return; }
+            logActivity({ activity: `Created voucher ${formData.promoCode.trim().toUpperCase()}`, category: 'payment', severity: 'info', status: 'success' });
             setIsModalOpen(false);
             setFormData({ promoCode: '', discountType: 'percentage', discountValue: '', minRentalDuration: '3 days', carType: 'Sedan', startsOn: '', endsOn: '', maxUses: '' });
             fetchVouchers();
@@ -130,6 +132,7 @@ export default function VouchersPage() {
             max_uses: Number(fd.get('editMaxUses')),
         }).eq('voucher_id', editVoucherModal.id);
         if (error) { console.error('Edit voucher error:', error.message); return; }
+        logActivity({ activity: `Updated voucher ${editVoucherModal.code}`, category: 'payment', severity: 'info', status: 'success' });
         setEditVoucherModal(null);
         fetchVouchers();
     }
@@ -160,6 +163,7 @@ export default function VouchersPage() {
         const newStatus = confirmationModal.action === 'activate' ? 'active' : 'disabled';
         const { error } = await supabase.from('vouchers').update({ status: newStatus }).eq('voucher_id', confirmationModal.voucher.id);
         if (error) { console.error('Toggle voucher error:', error.message); return; }
+        logActivity({ activity: `${confirmationModal.action === 'activate' ? 'Activated' : 'Disabled'} voucher ${confirmationModal.voucher.code}`, category: 'payment', severity: 'info', status: 'success' });
         setConfirmationModal(null);
         setViewVoucherModal(null);
         fetchVouchers();
