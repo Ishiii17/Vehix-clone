@@ -40,6 +40,27 @@ function toDisplayUser(row: Record<string, unknown>): User {
 
 const ITEMS_PER_PAGE = 10;
 
+// ─── Sub-components (stable references — defined outside to avoid re-creation) ──
+
+function TabButton({ label, tab, activeTab, setActiveTab }: { label: string; tab: FilterTab; activeTab: FilterTab; setActiveTab: (t: FilterTab) => void }) {
+    return (
+        <button onClick={() => setActiveTab(tab)}
+            className={`px-6 py-2.5 font-semibold transition-all duration-200 border-b-2 ${activeTab === tab ? 'border-primary text-primary' : 'border-transparent text-gray-600 hover:text-gray-900'}`}>
+            {label}
+        </button>
+    );
+}
+
+const ROLE_BADGE_STYLES: Record<string, string> = {
+    Client: 'bg-blue-100 text-blue-700 border-blue-200',
+    Staff: 'bg-purple-100 text-purple-700 border-purple-200',
+    Admin: 'bg-red-100 text-red-700 border-red-200',
+};
+
+function RoleBadge({ role }: { role: UserRole }) {
+    return <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase border ${ROLE_BADGE_STYLES[role]}`}>{role}</span>;
+}
+
 // ─── Main Component ──────────────────────────────────────────────
 
 export default function UsersPage() {
@@ -196,20 +217,6 @@ export default function UsersPage() {
 
     const openResetPasswordModal = (user: User) => { setSelectedUser(user); setShowResetPasswordModal(true); };
 
-    // ─── Sub-components ──────────────────────────────────────────
-
-    const TabButton = ({ label, tab }: { label: string; tab: FilterTab }) => (
-        <button onClick={() => setActiveTab(tab)}
-            className={`px-6 py-2.5 font-semibold transition-all duration-200 border-b-2 ${activeTab === tab ? 'border-primary text-primary' : 'border-transparent text-gray-600 hover:text-gray-900'}`}>
-            {label}
-        </button>
-    );
-
-    const RoleBadge = ({ role }: { role: UserRole }) => {
-        const styles = { Client: 'bg-blue-100 text-blue-700 border-blue-200', Staff: 'bg-purple-100 text-purple-700 border-purple-200', Admin: 'bg-red-100 text-red-700 border-red-200' };
-        return <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase border ${styles[role]}`}>{role}</span>;
-    };
-
     // ─── Render ──────────────────────────────────────────────────
 
     return (
@@ -244,10 +251,10 @@ export default function UsersPage() {
                     {/* Tabs */}
                     <div className="border-b border-gray-200">
                         <div className="flex gap-1 px-6">
-                            <TabButton label="All" tab="All" />
-                            <TabButton label="Clients" tab="Clients" />
-                            <TabButton label="Staffs" tab="Staffs" />
-                            <TabButton label="Admin" tab="Admin" />
+                            <TabButton label="All" tab="All" activeTab={activeTab} setActiveTab={setActiveTab} />
+                            <TabButton label="Clients" tab="Clients" activeTab={activeTab} setActiveTab={setActiveTab} />
+                            <TabButton label="Staffs" tab="Staffs" activeTab={activeTab} setActiveTab={setActiveTab} />
+                            <TabButton label="Admin" tab="Admin" activeTab={activeTab} setActiveTab={setActiveTab} />
                         </div>
                     </div>
 

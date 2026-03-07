@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { FaSearch, FaFilter, FaPlus, FaEye } from 'react-icons/fa';
 import { InspectionRecord, VehicleData } from '../types';
 
@@ -11,11 +11,12 @@ export default function VehicleInspectionsTab({ inspections, onViewInspection, o
     const [currentPage, setCurrentPage] = useState(1);
 
 
-    const filteredInspections = inspections.filter(i =>
-        i.vehicleName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        i.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        i.licensePlate.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    const filteredInspections = useMemo(() => inspections.filter(i => {
+        const q = searchQuery.toLowerCase();
+        return i.vehicleName.toLowerCase().includes(q) ||
+            i.id.toLowerCase().includes(q) ||
+            i.licensePlate.toLowerCase().includes(q);
+    }), [inspections, searchQuery]);
 
     // eslint-disable-next-line react-hooks/set-state-in-effect
     useEffect(() => { setCurrentPage(1); }, [searchQuery]);

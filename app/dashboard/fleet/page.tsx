@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useReducer, useEffect } from 'react';
+import { useState, useReducer, useEffect, useRef } from 'react';
 import { FaCar, FaCheckCircle, FaBan, FaWrench } from 'react-icons/fa';
 import RoleGuard from '../../components/dashboard/RoleGuard';
 import { supabase } from '../../lib/supabase';
@@ -33,100 +33,113 @@ export default function FleetPage() {
     const [inspections, setInspections] = useState<InspectionRecord[]>([]);
     const [maintenanceRecords, setMaintenanceRecords] = useState<MaintenanceRecord[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const inspectionsFetched = useRef(false);
+    const maintenanceFetched = useRef(false);
 
-    async function fetchFleet() {
+    async function fetchVehicles() {
         setIsLoading(true);
-        const today = new Date().toISOString().split('T')[0];
-
-            const [carRes, inspRes, maintRes] = await Promise.all([
-                supabase.from('car').select('car_id, brand, model, year, plate_number, capacity, transmission, fuel_type, rate_per_day, status, current_mileage'),
-                supabase.from('inspection').select('inspection_id, car_id, inspected_by, status, damages, comments, car(brand, model, plate_number)').order('inspection_id', { ascending: false }),
-                supabase.from('maintenance').select('maintenance_id, car_id, service_type, description, cost, performed_by, schedule_date, date_performed, created_at, car(brand, model, plate_number)').order('created_at', { ascending: false }),
-            ]);
-
-            if (carRes.error) {
-                console.error('fetchFleet error:', carRes.error.message);
-            } else if (carRes.data) {
-                const mapped = carRes.data.map((c: Record<string, unknown>) => ({
-                    id: String(c.car_id ?? ''),
-                    brand: String(c.brand ?? ''),
-                    model: String(c.model ?? ''),
-                    year: Number(c.year ?? 0),
-                    licensePlate: String(c.plate_number ?? ''),
-                    mileage: c.current_mileage != null ? `${Number(c.current_mileage).toLocaleString()} km` : '0 km',
-                    status: c.status
-                        ? String(c.status).charAt(0).toUpperCase() + String(c.status).slice(1)
-                        : 'Available',
-                    transmission: String(c.transmission ?? ''),
-                    fuelType: String(c.fuel_type ?? ''),
-                    capacity: c.capacity != null ? `${c.capacity} seater` : '',
-                    dailyRate: Number(c.rate_per_day ?? 0),
-                    totalBookings: 0,
-                    upcomingBookings: 0,
-                    completedBookings: 0,
-                    cancellations: 0,
-                    totalSales: 0,
-                }));
-                setVehicles(mapped);
-                setFleetStats({
-                    totalVehicles: mapped.length,
-                    available: mapped.filter(v => v.status === 'Available').length,
-                    unavailable: mapped.filter(v => v.status === 'Unavailable').length,
-                    maintenance: mapped.filter(v => v.status === 'Maintenance').length,
-                });
-            }
-
-            if (!inspRes.error && inspRes.data) {
-                setInspections(inspRes.data.map((row: Record<string, unknown>) => {
-                    const car = Array.isArray(row.car) ? row.car[0] as Record<string, unknown> : row.car as Record<string, unknown> | null;
-                    return {
-                        id: String(row.inspection_id ?? ''),
-                        vehicleId: String(row.car_id ?? ''),
-                        vehicleName: car ? `${car.brand ?? ''} ${car.model ?? ''}`.trim() : '',
-                        licensePlate: car ? String(car.plate_number ?? '') : '',
-                        inspectionDate: '',
-                        inspectedBy: String(row.inspected_by ?? ''),
-                        status: String(row.status ?? 'Pending'),
-                        damages: String(row.damages ?? ''),
-                        condition: '',
-                        comments: String(row.comments ?? ''),
-                    };
-                }));
-            }
-
-            if (!maintRes.error && maintRes.data) {
-                setMaintenanceRecords(maintRes.data.map((row: Record<string, unknown>) => {
-                    const car = Array.isArray(row.car) ? row.car[0] as Record<string, unknown> : row.car as Record<string, unknown> | null;
-                    const scheduledDate = String(row.schedule_date ?? '');
-                    const datePerformed = row.date_performed ? String(row.date_performed) : '';
-                    const costNum = Number(row.cost ?? 0);
-                    let status = 'Scheduled';
-                    if (datePerformed) { status = 'Completed'; }
-                    else if (scheduledDate && scheduledDate < today) { status = 'Overdue'; }
-                    return {
-                        id: String(row.maintenance_id ?? ''),
-                        vehicleId: String(row.car_id ?? ''),
-                        vehicleName: car ? `${car.brand ?? ''} ${car.model ?? ''}`.trim() : '',
-                        licensePlate: car ? String(car.plate_number ?? '') : '',
-                        type: String(row.service_type ?? ''),
-                        status,
-                        description: String(row.description ?? ''),
-                        scheduledDate: scheduledDate ? new Date(scheduledDate).toLocaleDateString('en-PH') : '',
-                        datePerformed: datePerformed ? new Date(datePerformed).toLocaleDateString('en-PH') : 'Not performed',
-                        cost: costNum > 0 ? `₱ ${costNum.toLocaleString()}` : '₱ 0.00',
-                        performedBy: String(row.performed_by ?? 'Not Assigned'),
-                        createdDate: String(row.created_at ?? ''),
-                    };
-                }));
-            }
-
-            setIsLoading(false);
+        const carRes = await supabase.from('car').select('car_id, brand, model, year, plate_number, capacity, transmission, fuel_type, rate_per_day, status, current_mileage');
+        if (carRes.error) {
+            console.error('fetchVehicles error:', carRes.error.message);
+        } else if (carRes.data) {
+            const mapped = carRes.data.map((c: Record<string, unknown>) => ({
+                id: String(c.car_id ?? ''),
+                brand: String(c.brand ?? ''),
+                model: String(c.model ?? ''),
+                year: Number(c.year ?? 0),
+                licensePlate: String(c.plate_number ?? ''),
+                mileage: c.current_mileage != null ? `${Number(c.current_mileage).toLocaleString()} km` : '0 km',
+                status: c.status
+                    ? String(c.status).charAt(0).toUpperCase() + String(c.status).slice(1)
+                    : 'Available',
+                transmission: String(c.transmission ?? ''),
+                fuelType: String(c.fuel_type ?? ''),
+                capacity: c.capacity != null ? `${c.capacity} seater` : '',
+                dailyRate: Number(c.rate_per_day ?? 0),
+                totalBookings: 0,
+                upcomingBookings: 0,
+                completedBookings: 0,
+                cancellations: 0,
+                totalSales: 0,
+            }));
+            setVehicles(mapped);
+            setFleetStats({
+                totalVehicles: mapped.length,
+                available: mapped.filter(v => v.status === 'Available').length,
+                unavailable: mapped.filter(v => v.status === 'Unavailable').length,
+                maintenance: mapped.filter(v => v.status === 'Maintenance').length,
+            });
+        }
+        setIsLoading(false);
     }
 
+    async function fetchInspections() {
+        const inspRes = await supabase.from('inspection').select('inspection_id, car_id, inspected_by, status, damages, comments, car(brand, model, plate_number)').order('inspection_id', { ascending: false });
+        if (!inspRes.error && inspRes.data) {
+            setInspections(inspRes.data.map((row: Record<string, unknown>) => {
+                const car = Array.isArray(row.car) ? row.car[0] as Record<string, unknown> : row.car as Record<string, unknown> | null;
+                return {
+                    id: String(row.inspection_id ?? ''),
+                    vehicleId: String(row.car_id ?? ''),
+                    vehicleName: car ? `${car.brand ?? ''} ${car.model ?? ''}`.trim() : '',
+                    licensePlate: car ? String(car.plate_number ?? '') : '',
+                    inspectionDate: '',
+                    inspectedBy: String(row.inspected_by ?? ''),
+                    status: String(row.status ?? 'Pending'),
+                    damages: String(row.damages ?? ''),
+                    condition: '',
+                    comments: String(row.comments ?? ''),
+                };
+            }));
+        }
+        inspectionsFetched.current = true;
+    }
+
+    async function fetchMaintenance() {
+        const today = new Date().toISOString().split('T')[0];
+        const maintRes = await supabase.from('maintenance').select('maintenance_id, car_id, service_type, description, cost, performed_by, schedule_date, date_performed, created_at, car(brand, model, plate_number)').order('created_at', { ascending: false });
+        if (!maintRes.error && maintRes.data) {
+            setMaintenanceRecords(maintRes.data.map((row: Record<string, unknown>) => {
+                const car = Array.isArray(row.car) ? row.car[0] as Record<string, unknown> : row.car as Record<string, unknown> | null;
+                const scheduledDate = String(row.schedule_date ?? '');
+                const datePerformed = row.date_performed ? String(row.date_performed) : '';
+                const costNum = Number(row.cost ?? 0);
+                let status = 'Scheduled';
+                if (datePerformed) { status = 'Completed'; }
+                else if (scheduledDate && scheduledDate < today) { status = 'Overdue'; }
+                return {
+                    id: String(row.maintenance_id ?? ''),
+                    vehicleId: String(row.car_id ?? ''),
+                    vehicleName: car ? `${car.brand ?? ''} ${car.model ?? ''}`.trim() : '',
+                    licensePlate: car ? String(car.plate_number ?? '') : '',
+                    type: String(row.service_type ?? ''),
+                    status,
+                    description: String(row.description ?? ''),
+                    scheduledDate: scheduledDate ? new Date(scheduledDate).toLocaleDateString('en-PH') : '',
+                    datePerformed: datePerformed ? new Date(datePerformed).toLocaleDateString('en-PH') : 'Not performed',
+                    cost: costNum > 0 ? `₱ ${costNum.toLocaleString()}` : '₱ 0.00',
+                    performedBy: String(row.performed_by ?? 'Not Assigned'),
+                    createdDate: String(row.created_at ?? ''),
+                };
+            }));
+        }
+        maintenanceFetched.current = true;
+    }
+
+    // Fetch vehicles on mount
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    useEffect(() => { void fetchVehicles(); }, []);
+
+    // Lazy-fetch inspections/maintenance when their tab is first activated
+    /* eslint-disable react-hooks/set-state-in-effect */
     useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        void fetchFleet();
-    }, []);
+        if (activeTab === 'inspections' && !inspectionsFetched.current) {
+            void fetchInspections();
+        } else if (activeTab === 'maintenance' && !maintenanceFetched.current) {
+            void fetchMaintenance();
+        }
+    }, [activeTab]);
+    /* eslint-enable react-hooks/set-state-in-effect */
 
 
     const tabs = [
@@ -247,7 +260,7 @@ export default function FleetPage() {
                 <AddVehicleModal
                     vehicle={editVehicle}
                     onClose={() => dispatch({ type: 'CLOSE_VEHICLE_FORM' })}
-                    onSuccess={() => { fetchFleet(); dispatch({ type: 'VEHICLE_FORM_SUCCESS', payload: editVehicle ? 'Vehicle updated successfully' : 'Vehicle added successfully' }); }}
+                    onSuccess={() => { fetchVehicles(); dispatch({ type: 'VEHICLE_FORM_SUCCESS', payload: editVehicle ? 'Vehicle updated successfully' : 'Vehicle added successfully' }); }}
                 />
             )}
 
@@ -267,7 +280,7 @@ export default function FleetPage() {
                     existingRecord={editRecord}
                     vehicles={vehicles}
                     onClose={() => dispatch({ type: 'CLOSE_MAINTENANCE_FORM' })}
-                    onSuccess={() => { fetchFleet(); dispatch({ type: 'MAINTENANCE_FORM_SUCCESS', payload: editRecord ? 'Maintenance record updated successfully' : 'Maintenance record created successfully' }); }}
+                    onSuccess={() => { fetchMaintenance(); dispatch({ type: 'MAINTENANCE_FORM_SUCCESS', payload: editRecord ? 'Maintenance record updated successfully' : 'Maintenance record created successfully' }); }}
                 />
             )}
 
@@ -276,7 +289,7 @@ export default function FleetPage() {
                 <ChangeVehicleStatusModal
                     vehicle={changeStatusVehicle}
                     onClose={() => dispatch({ type: 'CLOSE_STATUS' })}
-                    onConfirm={(newStatus) => { fetchFleet(); dispatch({ type: 'STATUS_SUCCESS', payload: `Vehicle status changed to ${newStatus}` }); }}
+                    onConfirm={(newStatus) => { fetchVehicles(); dispatch({ type: 'STATUS_SUCCESS', payload: `Vehicle status changed to ${newStatus}` }); }}
                 />
             )}
 
@@ -294,7 +307,7 @@ export default function FleetPage() {
                 <EditInspectionModal
                     inspection={editInspection}
                     onClose={() => dispatch({ type: 'CLOSE_INSPECTION_FORM' })}
-                    onSave={() => { fetchFleet(); dispatch({ type: 'INSPECTION_FORM_SUCCESS', payload: 'Inspection details updated successfully' }); }}
+                    onSave={() => { fetchInspections(); dispatch({ type: 'INSPECTION_FORM_SUCCESS', payload: 'Inspection details updated successfully' }); }}
                 />
             )}
 
@@ -304,7 +317,7 @@ export default function FleetPage() {
                     vehicles={vehicles}
                     onClose={() => dispatch({ type: 'CLOSE_ADD_INSPECTION' })}
                     onReject={() => dispatch({ type: 'CLOSE_ADD_INSPECTION' })}
-                    onApprove={() => { fetchFleet(); dispatch({ type: 'ADD_INSPECTION_SUCCESS', payload: 'Inspection added successfully' }); }}
+                    onApprove={() => { fetchInspections(); dispatch({ type: 'ADD_INSPECTION_SUCCESS', payload: 'Inspection added successfully' }); }}
                 />
             )}
 
