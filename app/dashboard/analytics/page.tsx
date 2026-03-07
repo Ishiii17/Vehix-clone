@@ -142,12 +142,16 @@ export default function AnalyticsPage() {
 
       // ─── TOP_VEHICLES + SALES_BY_VEHICLE ────────────────────
       const carsById = new Map(cars.map(c => [c.car_id, c]));
-      const carStats = new Map<string, { bookings: number; income: number }>();
+      const carStats = new Map<string, { bookings: number; income: number; daysRented: number }>();
       reservations.forEach(r => {
         if (!r.car_id) return;
-        const existing = carStats.get(r.car_id) ?? { bookings: 0, income: 0 };
+        const existing = carStats.get(r.car_id) ?? { bookings: 0, income: 0, daysRented: 0 };
         existing.bookings++;
         existing.income += Number(r.rental_price ?? 0);
+        if (r.start_date && r.end_date) {
+          const days = Math.max(1, Math.ceil((new Date(r.end_date).getTime() - new Date(r.start_date).getTime()) / 86400000));
+          existing.daysRented += days;
+        }
         carStats.set(r.car_id, existing);
       });
       const sortedCars = [...carStats.entries()].sort((a, b) => b[1].bookings - a[1].bookings);
@@ -157,7 +161,7 @@ export default function AnalyticsPage() {
           name: car ? `${car.brand ?? ''} ${car.model ?? ''}`.trim() : carId,
           plate: car?.plate_number ?? '',
           bookings: stats.bookings,
-          utilization: Math.min(Math.round(stats.bookings * 3), 100),
+          utilization: Math.min(Math.round((stats.daysRented / 30) * 100), 100),
         };
       });
       setTopVehicles(top);
@@ -169,7 +173,7 @@ export default function AnalyticsPage() {
       // ─── FLEET_VEHICLES ──────────────────────────────────────
       setFleetVehicles(cars.map(car => {
         const stats = carStats.get(car.car_id);
-        const daysRented = Math.min((stats?.bookings ?? 0) * 3, 30);
+        const daysRented = Math.min(stats?.daysRented ?? 0, 30);
         return {
           name: `${car.brand ?? ''} ${car.model ?? ''}`.trim(),
           plate: car.plate_number ?? '',
