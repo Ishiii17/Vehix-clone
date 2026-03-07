@@ -101,23 +101,27 @@ export default function CustomerProfilePage() {
                 };
             }));
 
+            const today = new Date().toISOString().split('T')[0];
             const { data: voucherData } = await supabase
                 .from('vouchers')
-                .select('voucher_id, discount_type, discount_value, valid_until, times_used, max_uses, status')
-                .eq('user_id', user!.id);
+                .select('voucher_id, voucher_code, discount_type, discount_value, valid_from, valid_until, times_used, max_uses, status')
+                .eq('status', 'active')
+                .gte('valid_until', today);
 
             setAvailableVouchers((voucherData ?? []).map((v: Record<string, unknown>) => {
                 const discountType = String(v.discount_type ?? '');
                 const discountValue = Number(v.discount_value ?? 0);
-                const isUsed = String(v.status ?? '') === 'used' || Number(v.times_used ?? 0) >= Number(v.max_uses ?? 1);
+                const timesUsed = Number(v.times_used ?? 0);
+                const maxUses = Number(v.max_uses ?? 0);
+                const isExhausted = maxUses > 0 && timesUsed >= maxUses;
                 return {
-                    code: String(v.voucher_id ?? '').slice(-8).toUpperCase(),
+                    code: String(v.voucher_code ?? ''),
                     discount: discountType === 'percentage' ? `${discountValue}%` : `₱${discountValue.toLocaleString()}`,
                     description: discountType === 'percentage' ? `${discountValue}% off your rental` : `₱${discountValue.toLocaleString()} discount`,
                     validUntil: String(v.valid_until ?? ''),
-                    used: isUsed,
+                    used: isExhausted,
                 };
-            }));
+            }).filter(v => !v.used));
 
             const carIds = Array.from(carIdToRef.keys());
             if (carIds.length > 0) {
@@ -195,11 +199,33 @@ export default function CustomerProfilePage() {
 
     const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
-        if (file) {
-            setAvatarLoading(true);
-            await new Promise(resolve => setTimeout(resolve, 1500));
-            setAvatarLoading(false);
+        if (!file || !user?.id) return;
+        setAvatarLoading(true);
+        try {
+            const ext = file.name.split('.').pop() ?? 'jpg';
+            const filePath = `avatars/${user.id}/avatar.${ext}`;
+
+            const { error: uploadError } = await supabase.storage
+                .from('documents')
+                .upload(filePath, file, { upsert: true });
+            if (uploadError) throw uploadError;
+
+            const { data: urlData } = supabase.storage
+                .from('documents')
+                .getPublicUrl(filePath);
+
+            const { error: dbError } = await supabase
+                .from('users')
+                .update({ profile_photo: urlData.publicUrl })
+                .eq('user_id', user.id);
+            if (dbError) throw dbError;
+
             showToastMessage('Avatar uploaded successfully!', 'success');
+        } catch (err) {
+            console.error('Avatar upload error:', err);
+            showToastMessage('Failed to upload avatar. Please try again.', 'error');
+        } finally {
+            setAvatarLoading(false);
         }
     };
 
@@ -217,15 +243,52 @@ export default function CustomerProfilePage() {
     };
 
     const handleSaveProfile = async () => {
-        if (!validateForm()) {
+        if (!validateForm() || !user?.id) {
             showToastMessage('Please fix validation errors', 'error');
             return;
         }
         setLoading(true);
-        await new Promise(resolve => setTimeout(resolve, 1500));
-        setLoading(false);
-        showToastMessage('Profile updated successfully!', 'success');
-        setEditModalOpen(false);
+        try {
+            // Update users table (phone, address)
+            const { error: dbError } = await supabase
+                .from('users')
+                .update({
+                    phone_number: formData.phone,
+                    address: formData.address,
+                })
+                .eq('user_id', user.id);
+            if (dbError) throw dbError;
+
+            // Update auth metadata (name) and optionally password/email
+            const authUpdates: { data?: { name: string }; password?: string; email?: string } = {
+                data: { name: formData.name },
+            };
+            if (formData.password) {
+                authUpdates.password = formData.password;
+            }
+            if (formData.email !== user.email) {
+                authUpdates.email = formData.email;
+            }
+            const { error: authError } = await supabase.auth.updateUser(authUpdates);
+            if (authError) throw authError;
+
+            // Update local state
+            setProfileData(prev => ({
+                ...prev,
+                name: formData.name,
+                email: formData.email,
+                phone: formData.phone,
+                address: formData.address,
+            }));
+
+            showToastMessage('Profile updated successfully!', 'success');
+            setEditModalOpen(false);
+        } catch (err) {
+            console.error('Profile update error:', err);
+            showToastMessage('Failed to update profile. Please try again.', 'error');
+        } finally {
+            setLoading(false);
+        }
     };
 
     const handleDocumentUpload = async (docType: string, e: React.ChangeEvent<HTMLInputElement>) => {

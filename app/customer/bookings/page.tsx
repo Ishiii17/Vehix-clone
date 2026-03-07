@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { FaClipboardList, FaUsers, FaCar, FaCog, FaGasPump, FaTimes, FaCheckCircle, FaCalendarAlt, FaClock, FaPlus, FaSpinner } from 'react-icons/fa';
+import { FaClipboardList, FaUsers, FaCar, FaCog, FaGasPump, FaTimes, FaCheckCircle, FaCalendarAlt, FaClock, FaPlus, FaSpinner, FaIdCard, FaFileAlt, FaUpload } from 'react-icons/fa';
 import { useCart } from '../../contexts/CartContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
@@ -17,6 +17,10 @@ export default function CheckoutPage() {
     const [voucherCode, setVoucherCode] = useState('');
     const [appliedVoucher, setAppliedVoucher] = useState<{ voucher_id: string; code: string; discount_type: string; discount_value: number; times_used: number } | null>(null);
     const [voucherError, setVoucherError] = useState('');
+
+    // Document uploads
+    const [docFiles, setDocFiles] = useState<Record<string, { file: File; name: string }>>({});
+    const [docUploading, setDocUploading] = useState<string | null>(null);
 
     // Submit state
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -114,12 +118,52 @@ export default function CheckoutPage() {
         return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     };
 
+    const handleDocSelect = (docType: string, e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setDocFiles(prev => ({ ...prev, [docType]: { file, name: file.name } }));
+    };
+
+    const uploadDocuments = async (userId: string) => {
+        const entries = Object.entries(docFiles);
+        if (entries.length === 0) return;
+
+        for (const [docType, { file }] of entries) {
+            const ext = file.name.split('.').pop() ?? 'jpg';
+            const filePath = `${userId}/${docType}_${Date.now()}.${ext}`;
+
+            const { error: uploadError } = await supabase.storage
+                .from('documents')
+                .upload(filePath, file, { upsert: true });
+            if (uploadError) throw uploadError;
+
+            const { data: urlData } = supabase.storage
+                .from('documents')
+                .getPublicUrl(filePath);
+
+            const { error: dbError } = await supabase.from('documents').insert({
+                user_id: userId,
+                document_type: docType,
+                image_url: urlData.publicUrl,
+            });
+            if (dbError) throw dbError;
+        }
+    };
+
     const canSubmit = items.length > 0 && items.every(item => item.startDate && item.endDate && item.pickupLocation) && !isSubmitting;
 
     const handleSubmitBooking = async () => {
         if (!user || !canSubmit) return;
         setIsSubmitting(true);
         setSubmitError('');
+
+        const today = new Date().toISOString().split('T')[0];
+        const pastDateItem = items.find(item => item.startDate < today || item.endDate < today);
+        if (pastDateItem) {
+            setSubmitError('Booking dates cannot be in the past.');
+            setIsSubmitting(false);
+            return;
+        }
 
         try {
             // Calculate per-car prices, applying voucher discount proportionally
@@ -143,16 +187,17 @@ export default function CheckoutPage() {
                 };
             });
 
-            const { error } = await supabase.from('reservations').insert(reservations);
+            // Atomic booking + voucher update via RPC (single transaction)
+            const { error } = await supabase.rpc('create_booking_with_voucher', {
+                p_reservations: reservations,
+                p_voucher_id: appliedVoucher?.voucher_id ?? null,
+            });
 
             if (error) throw error;
 
-            // Increment voucher times_used if a voucher was applied
-            if (appliedVoucher) {
-                await supabase
-                    .from('vouchers')
-                    .update({ times_used: appliedVoucher.times_used + 1 })
-                    .eq('voucher_id', appliedVoucher.voucher_id);
+            // Upload documents if any were selected
+            if (Object.keys(docFiles).length > 0) {
+                await uploadDocuments(user.id);
             }
 
             clearCart();
@@ -281,6 +326,7 @@ export default function CheckoutPage() {
                                 <input
                                     type="date"
                                     value={item.startDate}
+                                    min={new Date().toISOString().split('T')[0]}
                                     onChange={(e) => updateItem(item.car.car_id, { startDate: e.target.value })}
                                     className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none"
                                 />
@@ -290,6 +336,7 @@ export default function CheckoutPage() {
                                 <input
                                     type="date"
                                     value={item.endDate}
+                                    min={item.startDate || new Date().toISOString().split('T')[0]}
                                     onChange={(e) => updateItem(item.car.car_id, { endDate: e.target.value })}
                                     className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none"
                                 />
@@ -336,6 +383,62 @@ export default function CheckoutPage() {
                         </div>
                     </div>
                 ))}
+
+                {/* Document Uploads */}
+                {items.length > 0 && (
+                    <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+                        <div className="flex items-center gap-3 mb-1">
+                            <FaIdCard className="w-5 h-5 text-red-800" />
+                            <h3 className="text-lg font-bold text-gray-900">Required Documents</h3>
+                        </div>
+                        <p className="text-sm text-gray-500 mb-6 ml-0 sm:ml-8">Upload your identification documents for verification. These will be reviewed by the admin.</p>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {[
+                                { key: 'government_id', label: 'Government ID', desc: 'Valid government-issued ID (PhilSys, Passport, etc.)' },
+                                { key: 'drivers_license', label: "Driver's License", desc: 'Valid Philippine or international driver\'s license' },
+                                { key: 'payment_proof', label: 'Payment Proof', desc: 'Screenshot or receipt of reservation fee payment' },
+                            ].map((doc) => (
+                                <div key={doc.key} className="border border-gray-200 rounded-xl p-4 hover:border-red-300 transition-colors">
+                                    <div className="flex items-start gap-3 mb-3">
+                                        <div className="p-2 bg-gray-100 rounded-lg shrink-0">
+                                            <FaFileAlt className="w-4 h-4 text-gray-600" />
+                                        </div>
+                                        <div>
+                                            <h4 className="text-sm font-bold text-gray-900">{doc.label}</h4>
+                                            <p className="text-xs text-gray-500 mt-0.5">{doc.desc}</p>
+                                        </div>
+                                    </div>
+                                    {docFiles[doc.key] ? (
+                                        <div className="flex items-center gap-2 p-2 bg-green-50 border border-green-200 rounded-lg">
+                                            <FaCheckCircle className="w-4 h-4 text-green-600 shrink-0" />
+                                            <span className="text-xs text-green-800 font-semibold truncate flex-1">{docFiles[doc.key].name}</span>
+                                            <button
+                                                onClick={() => setDocFiles(prev => { const n = { ...prev }; delete n[doc.key]; return n; })}
+                                                className="text-gray-400 hover:text-red-500 transition-colors shrink-0"
+                                            >
+                                                <FaTimes className="w-3 h-3" />
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <label className="block">
+                                            <input
+                                                type="file"
+                                                accept="image/*,.pdf"
+                                                className="hidden"
+                                                onChange={(e) => handleDocSelect(doc.key, e)}
+                                            />
+                                            <div className="flex items-center justify-center gap-2 px-4 py-2.5 border-2 border-dashed border-gray-300 rounded-lg text-sm text-gray-500 hover:border-red-400 hover:text-red-600 transition-colors cursor-pointer">
+                                                <FaUpload className="w-3.5 h-3.5" />
+                                                <span className="font-semibold">Choose File</span>
+                                            </div>
+                                        </label>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
 
                 {items.length === 0 && (
                     <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 md:p-12 text-center">

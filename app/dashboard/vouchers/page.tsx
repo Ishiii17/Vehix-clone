@@ -134,6 +134,27 @@ export default function VouchersPage() {
         fetchVouchers();
     }
 
+    async function handleViewVoucher(voucher: Voucher) {
+        // Fetch redemption history from reservations that used this voucher
+        const { data: redemptions } = await supabase
+            .from('reservations')
+            .select('reservation_id, created_at, rental_price, voucher_discount_applied, user_id, users(first_name, last_name)')
+            .eq('vouchers_id', voucher.id);
+
+        const history = (redemptions ?? []).map((r: Record<string, unknown>) => {
+            const userObj = r.users as { first_name: string | null; last_name: string | null } | null;
+            const customerName = userObj ? `${userObj.first_name ?? ''} ${userObj.last_name ?? ''}`.trim() : 'Unknown';
+            return {
+                date: r.created_at ? new Date(String(r.created_at)).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '',
+                customer: customerName,
+                bookingId: String(r.reservation_id ?? '').slice(0, 8).toUpperCase(),
+                discount: r.voucher_discount_applied ? `₱${Number(r.voucher_discount_applied).toLocaleString()}` : voucher.discount,
+            };
+        });
+
+        setViewVoucherModal({ ...voucher, redemptionHistory: history });
+    }
+
     async function handleToggleVoucher() {
         if (!confirmationModal) return;
         const newStatus = confirmationModal.action === 'activate' ? 'active' : 'disabled';
@@ -227,7 +248,7 @@ export default function VouchersPage() {
                                             </span>
                                         </td>
                                         <td className="px-6 py-5">
-                                            <button onClick={() => setViewVoucherModal(voucher)}
+                                            <button onClick={() => handleViewVoucher(voucher)}
                                                 className="bg-gradient-to-r from-gray-700 to-gray-800 hover:from-gray-800 hover:to-gray-900 text-white font-semibold px-5 py-2 rounded-lg transition-all duration-200 text-sm shadow-md hover:shadow-lg hover:scale-105 cursor-pointer">
                                                 View
                                             </button>
