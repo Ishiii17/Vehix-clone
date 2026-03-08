@@ -144,24 +144,36 @@ export default function VouchersPage() {
     }
 
     async function handleViewVoucher(voucher: Voucher) {
-        // Fetch redemption history from reservations that used this voucher
-        const { data: redemptions } = await supabase
-            .from('reservations')
-            .select('reservation_id, created_at, rental_price, voucher_discount_applied, user_id, users(first_name, last_name)')
-            .eq('vouchers_id', voucher.id);
+        // Open the modal immediately so the user gets instant feedback
+        setViewVoucherModal({ ...voucher, redemptionHistory: [] });
 
-        const history = (redemptions ?? []).map((r: Record<string, unknown>) => {
-            const userObj = r.users as { first_name: string | null; last_name: string | null } | null;
-            const customerName = userObj ? `${userObj.first_name ?? ''} ${userObj.last_name ?? ''}`.trim() : 'Unknown';
-            return {
-                date: r.created_at ? new Date(String(r.created_at)).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '',
-                customer: customerName,
-                bookingId: String(r.reservation_id ?? '').slice(0, 8).toUpperCase(),
-                discount: r.voucher_discount_applied ? `₱${Number(r.voucher_discount_applied).toLocaleString()}` : voucher.discount,
-            };
-        });
+        try {
+            // Then fetch redemption history in the background
+            const { data: redemptions, error } = await supabase
+                .from('reservations')
+                .select('reservation_id, created_at, rental_price, voucher_discount_applied, user_id, users(first_name, last_name)')
+                .eq('vouchers_id', voucher.id);
 
-        setViewVoucherModal({ ...voucher, redemptionHistory: history });
+            if (error) {
+                console.error('Fetch redemption history error:', error.message);
+                return;
+            }
+
+            const history = (redemptions ?? []).map((r: Record<string, unknown>) => {
+                const userObj = r.users as { first_name: string | null; last_name: string | null } | null;
+                const customerName = userObj ? `${userObj.first_name ?? ''} ${userObj.last_name ?? ''}`.trim() : 'Unknown';
+                return {
+                    date: r.created_at ? new Date(String(r.created_at)).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '',
+                    customer: customerName,
+                    bookingId: String(r.reservation_id ?? '').slice(0, 8).toUpperCase(),
+                    discount: r.voucher_discount_applied ? `₱${Number(r.voucher_discount_applied).toLocaleString()}` : voucher.discount,
+                };
+            });
+
+            setViewVoucherModal({ ...voucher, redemptionHistory: history });
+        } catch (err) {
+            console.error('Fetch redemption history exception:', err);
+        }
     }
 
     async function handleToggleVoucher() {
@@ -312,6 +324,7 @@ export default function VouchersPage() {
                 onClose={() => setIsModalOpen(false)}
                 formData={formData} setFormData={setFormData}
                 onSubmit={handleCreateVoucher} isSaving={isSaving} saveError={saveError}
+                existingCodes={vouchers.map(v => v.code)}
             />
             <ViewVoucherModal
                 voucher={viewVoucherModal}
