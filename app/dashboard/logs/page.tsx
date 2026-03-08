@@ -33,7 +33,8 @@ interface LogEntry {
   category: Category;
   action: string;
   status: LogStatus;
-  entity: string;
+  performedBy: string;
+  performedByRole: string;
 }
 
 
@@ -173,7 +174,7 @@ export default function SystemLogsPage() {
     async function fetchLogs() {
       const { data, error } = await supabase
         .from('activity_log')
-        .select('log_id, activity, timestamp, user_id, severity, category, status')
+        .select('log_id, activity, timestamp, user_id, severity, category, status, users(first_name, last_name, email, user_roles(role_name))')
         .order('timestamp', { ascending: false })
         .limit(100);
       if (error) {
@@ -186,11 +187,18 @@ export default function SystemLogsPage() {
 
         setLogs(data.map((entry: Record<string, unknown>, i) => {
           const ts = entry.timestamp
-            ? new Date(String(entry.timestamp)).toLocaleString('en-US', { month: 'short', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+            ? new Date(String(entry.timestamp) + 'Z').toLocaleString('en-US', { timeZone: 'Asia/Manila', month: 'short', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })
             : '';
           const sev = capitalize(String(entry.severity ?? 'info'));
           const cat = capitalize(String(entry.category ?? 'system'));
           const st = capitalize(String(entry.status ?? 'success'));
+
+          // Extract joined user + role
+          const userObj = entry.users as { first_name: string | null; last_name: string | null; email: string | null; user_roles: { role_name: string } | null } | null;
+          const fullName = userObj ? `${userObj.first_name ?? ''} ${userObj.last_name ?? ''}`.trim() : '';
+          const performedBy = fullName || userObj?.email || 'System';
+          const performedByRole = capitalize(userObj?.user_roles?.role_name ?? 'system');
+
           return {
             id: i + 1,
             timestamp: ts,
@@ -198,7 +206,8 @@ export default function SystemLogsPage() {
             category: (validCategories.has(cat) ? cat : 'System') as Category,
             action: String(entry.activity ?? 'activity'),
             status: (validStatuses.has(st) ? st : 'Success') as LogStatus,
-            entity: (String(entry.user_id ?? 'system')).slice(0, 8),
+            performedBy,
+            performedByRole,
           };
         }));
       }
@@ -260,7 +269,7 @@ export default function SystemLogsPage() {
                 <th className="text-center px-3 py-3.5 text-sm font-semibold text-gray-500 uppercase tracking-wider">Category</th>
                 <th className="text-left px-4 py-3.5 text-sm font-semibold text-gray-500 uppercase tracking-wider">Action</th>
                 <th className="text-center px-3 py-3.5 text-sm font-semibold text-gray-500 uppercase tracking-wider">Status</th>
-                <th className="text-left px-5 py-3.5 text-sm font-semibold text-gray-500 uppercase tracking-wider">Entity</th>
+                <th className="text-left px-5 py-3.5 text-sm font-semibold text-gray-500 uppercase tracking-wider">Performed By</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -289,7 +298,16 @@ export default function SystemLogsPage() {
                         {log.status}
                       </span>
                     </td>
-                    <td className="px-5 py-4 text-sm text-gray-600">{log.entity}</td>
+                    <td className="px-5 py-4">
+                      {log.performedByRole === 'Admin' ? (
+                        <span className="text-sm font-medium text-gray-900">Admin</span>
+                      ) : (
+                        <>
+                          <div className="text-sm font-medium text-gray-900">{log.performedBy}</div>
+                          <div className="text-xs text-gray-400">{log.performedByRole}</div>
+                        </>
+                      )}
+                    </td>
                   </tr>
                 ))
               )}
