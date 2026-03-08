@@ -69,7 +69,6 @@ export default function HomePage() {
       message: contactForm.message.trim(),
     });
     if (error) {
-      console.error('Contact form error:', error.message);
       setContactStatus('error');
       setTimeout(() => setContactStatus('idle'), 3000);
     } else {

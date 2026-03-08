@@ -47,7 +47,6 @@ export default function CustomerHeader() {
                 .order('timestamp', { ascending: false })
                 .limit(20);
             if (error) {
-                console.error('fetchNotifications error:', error.message);
                 return;
             }
             setNotifications((data ?? []).map((n: Record<string, unknown>) => ({

@@ -43,7 +43,6 @@ export default function VouchersPage() {
             .select('voucher_id, voucher_code, discount_type, discount_value, valid_from, valid_until, max_uses, times_used, status')
             .order('valid_until', { ascending: false });
         if (error) {
-            console.error('fetchVouchers error:', error.message);
         } else if (data) {
             const formatDiscount = (type: string, value: number) =>
                 type === 'percentage' ? `${value}% Off` : `₱${Number(value).toLocaleString()} Off`;
@@ -111,14 +110,13 @@ export default function VouchersPage() {
                 times_used: 0,
                 status: 'active',
             });
-            if (error) { console.error('Create voucher error:', error); setSaveError(error.message); return; }
+            if (error) { setSaveError(error.message); return; }
             logActivity({ activity: `Created voucher ${formData.promoCode.trim().toUpperCase()}`, category: 'payment', severity: 'info', status: 'success' });
             setIsModalOpen(false);
             setFormData({ promoCode: '', discountType: 'percentage', discountValue: '', startsOn: '', endsOn: '', maxUses: '' });
             fetchVouchers();
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : 'Unexpected error';
-            console.error('Create voucher exception:', err);
             setSaveError(msg);
         } finally {
             setIsSaving(false);
@@ -137,7 +135,7 @@ export default function VouchersPage() {
             max_uses: Number(fd.get('editMaxUses')),
             updated_at: new Date().toISOString(),
         }).eq('voucher_id', editVoucherModal.id);
-        if (error) { console.error('Edit voucher error:', error.message); return; }
+        if (error) { return; }
         logActivity({ activity: `Updated voucher ${editVoucherModal.code}`, category: 'payment', severity: 'info', status: 'success' });
         setEditVoucherModal(null);
         fetchVouchers();
@@ -152,10 +150,9 @@ export default function VouchersPage() {
             const { data: redemptions, error } = await supabase
                 .from('reservations')
                 .select('reservation_id, created_at, rental_price, voucher_discount_applied, user_id, users(first_name, last_name)')
-                .eq('vouchers_id', voucher.id);
+                .eq('voucher_id', voucher.id);
 
             if (error) {
-                console.error('Fetch redemption history error:', error.message);
                 return;
             }
 
@@ -172,7 +169,6 @@ export default function VouchersPage() {
 
             setViewVoucherModal({ ...voucher, redemptionHistory: history });
         } catch (err) {
-            console.error('Fetch redemption history exception:', err);
         }
     }
 
@@ -180,7 +176,7 @@ export default function VouchersPage() {
         if (!confirmationModal) return;
         const newStatus = confirmationModal.action === 'activate' ? 'active' : 'disabled';
         const { error } = await supabase.from('vouchers').update({ status: newStatus, updated_at: new Date().toISOString() }).eq('voucher_id', confirmationModal.voucher.id);
-        if (error) { console.error('Toggle voucher error:', error.message); return; }
+        if (error) { return; }
         logActivity({ activity: `${confirmationModal.action === 'activate' ? 'Activated' : 'Disabled'} voucher ${confirmationModal.voucher.code}`, category: 'payment', severity: 'info', status: 'success' });
         setConfirmationModal(null);
         setViewVoucherModal(null);
@@ -190,7 +186,7 @@ export default function VouchersPage() {
     async function handleDeleteVoucher() {
         if (!deleteModal) return;
         const { error } = await supabase.from('vouchers').delete().eq('voucher_id', deleteModal.id);
-        if (error) { console.error('Delete voucher error:', error.message); return; }
+        if (error) { return; }
         logActivity({ activity: `Deleted voucher ${deleteModal.code}`, category: 'payment', severity: 'warning', status: 'success' });
         setDeleteModal(null);
         setViewVoucherModal(null);

@@ -40,7 +40,6 @@ export default function FleetPage() {
         setIsLoading(true);
         const carRes = await supabase.from('car').select('car_id, brand, model, year, plate_number, capacity, transmission, fuel_type, rate_per_day, status, current_mileage');
         if (carRes.error) {
-            console.error('fetchVehicles error:', carRes.error.message);
         } else if (carRes.data) {
             const mapped = carRes.data.map((c: Record<string, unknown>) => ({
                 id: String(c.car_id ?? ''),

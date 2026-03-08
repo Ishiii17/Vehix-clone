@@ -36,7 +36,6 @@ export default function MyReservationsPage() {
                 if (fetchErr) throw fetchErr;
                 setReservations((data as unknown as Reservation[]) ?? []);
             } catch (err) {
-                console.error('Error fetching reservations:', err);
                 setError('Unable to load your reservations. Please try again later.');
             } finally {
                 setIsLoading(false);

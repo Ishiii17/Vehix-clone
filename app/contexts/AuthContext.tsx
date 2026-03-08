@@ -33,7 +33,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (error && error.code !== 'PGRST116') {
         // PGRST116 = "no rows returned" — we handle that below (OAuth auto-create)
-        console.error('loadUserProfile error:', error.message);
         return null;
       }
 
@@ -88,14 +87,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // Reload the freshly created profile
           return loadUserProfile(email, authUid);
         }
-        console.error('Auto-create public user failed:', insertErr.message);
       }
 
-      console.warn('loadUserProfile: no public user found for', email);
       setUser(null);
       return null;
     } catch (err) {
-      console.error('loadUserProfile exception:', err);
       return null;
     }
   }, []);
@@ -105,7 +101,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // stop showing the loading screen to avoid a permanent stuck state.
     const safetyTimer = setTimeout(() => {
       if (!initialized.current) {
-        console.warn('AuthContext: onAuthStateChange did not fire within 5s — clearing loading state.');
         initialized.current = true;
         setIsLoading(false);
       }
@@ -149,7 +144,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       return null;
     } catch (error) {
-      console.error('Login error:', error);
       throw error;
     }
   }, [loadUserProfile]);
@@ -206,8 +200,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             body: { userId: signUpData.user.id },
           });
         } catch (cleanupErr) {
-          console.error('Failed to clean up orphaned auth user:', cleanupErr);
-          console.error(`ORPHANED AUTH USER: email=${email}, auth_id=${signUpData.user.id}. Manual cleanup required.`);
         }
       }
       throw new Error(
@@ -223,7 +215,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await supabase.auth.signOut();
       router.push('/login');
     } catch (error) {
-      console.error('Logout error:', error);
     }
   }, [router]);
 

@@ -178,7 +178,6 @@ export default function SystemLogsPage() {
         .order('timestamp', { ascending: false })
         .limit(100);
       if (error) {
-        console.error('fetchLogs error:', error.message);
       } else if (data) {
         const capitalize = (s: string) => s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '';
         const validSeverities = new Set(['Info', 'Warning', 'Error']);

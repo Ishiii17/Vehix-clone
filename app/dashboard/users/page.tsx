@@ -94,7 +94,6 @@ export default function UsersPage() {
             if (fetchError) throw fetchError;
             setUsers((data ?? []).map(toDisplayUser));
         } catch (err) {
-            console.error('Error fetching users:', err);
             setError('Unable to load users. Please try again later.');
         } finally {
             setIsLoading(false);
@@ -168,7 +167,6 @@ export default function UsersPage() {
             resetForm();
             setSuccessMessage(`User "${formData.email}" has been created successfully.`);
         } catch (err) {
-            console.error('Error creating user:', err);
             setError(err instanceof Error ? err.message : 'Failed to create user. Please try again.');
         } finally {
             setIsSubmitting(false);
@@ -199,7 +197,6 @@ export default function UsersPage() {
             resetForm();
             setSuccessMessage(`User "${formData.email}" has been updated successfully.`);
         } catch (err) {
-            console.error('Error updating user:', err);
             setError('Failed to update user. Please try again.');
         } finally {
             setIsSubmitting(false);
@@ -231,7 +228,6 @@ export default function UsersPage() {
             setSelectedUser(null);
             setSuccessMessage('Password has been reset successfully.');
         } catch (err) {
-            console.error('Error resetting password:', err);
             setError(err instanceof Error ? err.message : 'Failed to reset password. Please try again.');
         } finally {
             setIsSubmitting(false);

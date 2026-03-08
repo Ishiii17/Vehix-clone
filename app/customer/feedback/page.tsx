@@ -86,7 +86,6 @@ export default function FeedbackPage() {
                 completedDate: row.completed_date as string,
             })));
         } catch (err) {
-            console.error('Error fetching completed bookings:', err);
             setError('Unable to load your bookings. Please try again later.');
 
             // Fallback to sample data for development/testing
@@ -180,7 +179,6 @@ export default function FeedbackPage() {
                 resetForm();
             }, 3000);
         } catch (err) {
-            console.error('Error submitting feedback:', err);
             setError('Failed to submit your feedback. Please try again.');
         } finally {
             setIsSubmitting(false);

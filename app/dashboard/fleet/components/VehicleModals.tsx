@@ -525,7 +525,7 @@ export function ChangeVehicleStatusModal({ vehicle, onClose, onConfirm }: { vehi
         setSaving(true);
         const { error } = await supabase.from('car').update({ status: newStatus.toLowerCase() }).eq('car_id', vehicle.id);
         setSaving(false);
-        if (error) { console.error('Change status error:', error.message); return; }
+        if (error) { return; }
         onConfirm(newStatus);
     }
 

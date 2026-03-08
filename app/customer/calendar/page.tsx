@@ -67,7 +67,6 @@ export default function CustomerCalendarPage() {
                 `)
                 .eq('user_id', user!.id);
             if (error) {
-                console.error('fetchCustomerCalendar error:', error.message);
                 return;
             }
             if (!data) return;

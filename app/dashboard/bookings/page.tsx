@@ -47,7 +47,6 @@ export default function BookingsPage() {
             .order('created_at', { ascending: false });
 
         if (error) {
-            console.error('fetchBookings error:', error.message);
         } else if (data) {
             const capitalizeStatus = (s: string): BookingStatus => {
                 const map: Record<string, BookingStatus> = { pending: 'Pending', active: 'Active', completed: 'Completed', cancelled: 'Cancelled', rejected: 'Rejected' };
@@ -111,7 +110,6 @@ export default function BookingsPage() {
             .eq('reservation_id', booking.reservation_id);
 
         if (error) {
-            console.error('Approve error:', error.message);
             showToast(`Failed to approve booking ${booking.id}`, 'error');
             return;
         }
@@ -127,7 +125,6 @@ export default function BookingsPage() {
             .eq('reservation_id', booking.reservation_id);
 
         if (error) {
-            console.error('Reject error:', error.message);
             showToast(`Failed to reject booking ${booking.id}`, 'error');
             return;
         }

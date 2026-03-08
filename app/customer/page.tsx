@@ -79,7 +79,6 @@ export default function CustomerDashboardPage() {
                 .order('created_at', { ascending: false });
 
             if (error) {
-                console.error('fetchCustomerData error:', error.message);
                 return;
             }
 

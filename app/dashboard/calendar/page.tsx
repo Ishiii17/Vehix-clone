@@ -59,7 +59,6 @@ export default function CalendarPage() {
                     car ( brand, model )
                 `);
             if (error) {
-                console.error('fetchCalendarEvents error:', error.message);
                 return;
             }
             if (!data) return;

@@ -25,6 +25,5 @@ export async function logActivity({ activity, severity = 'info', category, statu
   });
 
   if (error) {
-    console.error('logActivity error:', error.message);
   }
 }

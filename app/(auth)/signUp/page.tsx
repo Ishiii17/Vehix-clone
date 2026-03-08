@@ -41,8 +41,8 @@ export default function SignUpPage() {
         },
       });
       if (error) throw error;
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to sign in with Google.');
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to sign in with Google.');
     }
   };
 
@@ -69,9 +69,8 @@ export default function SignUpPage() {
         } else {
           router.push('/login');
         }
-     } catch (err: any) {
-        console.error(err);
-        setErrorMsg(err.message || "An error occurred during sign up");
+     } catch (err: unknown) {
+        setErrorMsg(err instanceof Error ? err.message : "An error occurred during sign up");
      } finally {
         setLoading(false);
      }

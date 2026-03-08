@@ -222,7 +222,6 @@ export default function CustomerProfilePage() {
 
             showToastMessage('Avatar uploaded successfully!', 'success');
         } catch (err) {
-            console.error('Avatar upload error:', err);
             showToastMessage('Failed to upload avatar. Please try again.', 'error');
         } finally {
             setAvatarLoading(false);
@@ -284,7 +283,6 @@ export default function CustomerProfilePage() {
             showToastMessage('Profile updated successfully!', 'success');
             setEditModalOpen(false);
         } catch (err) {
-            console.error('Profile update error:', err);
             showToastMessage('Failed to update profile. Please try again.', 'error');
         } finally {
             setLoading(false);
@@ -332,7 +330,6 @@ export default function CustomerProfilePage() {
             const label = docType.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
             showToastMessage(`${label} uploaded successfully!`, 'success');
         } catch (err: unknown) {
-            console.error('Document upload error:', err);
             showToastMessage('Failed to upload document. Please try again.', 'error');
         } finally {
             setDocumentUploading(null);
@@ -369,7 +366,6 @@ export default function CustomerProfilePage() {
             showToastMessage('Document removed successfully!', 'success');
             setDocumentViewModal(null);
         } catch (err) {
-            console.error('Remove document error:', err);
             showToastMessage('Failed to remove document.', 'error');
         }
     };

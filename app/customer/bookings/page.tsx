@@ -203,7 +203,6 @@ export default function CheckoutPage() {
             clearCart();
             setShowSuccess(true);
         } catch (err) {
-            console.error('Booking error:', err);
             setSubmitError('Failed to submit booking. Please try again.');
         } finally {
             setIsSubmitting(false);

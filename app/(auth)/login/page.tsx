@@ -37,8 +37,8 @@ export default function LoginPage() {
       if (error) throw error;
       setForgotMsg('Password reset link sent! Check your email.');
       setErrorMsg('');
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to send reset email.');
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to send reset email.');
     }
   };
 
@@ -64,8 +64,8 @@ export default function LoginPage() {
         setLoading(false);
         router.push('/dashboard');
       }
-    } catch (error: any) {
-      const msg = error?.message || 'Failed to sign in. Please check your credentials.';
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : 'Failed to sign in. Please check your credentials.';
       setErrorMsg(msg);
       setLoading(false);
     }
