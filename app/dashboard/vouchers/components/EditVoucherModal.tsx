@@ -55,7 +55,7 @@ export default function EditVoucherModal({ voucher, onClose, onSubmit }: Props) 
                             <div className="grid grid-cols-2 gap-3">
                                 <label className="flex items-center gap-3 p-4 border-2 border-gray-300 bg-white hover:border-blue-300 hover:bg-blue-50/50 rounded-lg cursor-pointer transition-all duration-200">
                                     <input type="radio" name="editDiscountType" value="percentage"
-                                        defaultChecked={voucher.discount.includes('%')}
+                                        defaultChecked={voucher.rawDiscountType === 'percentage'}
                                         className="w-5 h-5 text-blue-600 cursor-pointer" />
                                     <div>
                                         <div className="font-semibold text-gray-900">Percentage</div>
@@ -64,7 +64,7 @@ export default function EditVoucherModal({ voucher, onClose, onSubmit }: Props) 
                                 </label>
                                 <label className="flex items-center gap-3 p-4 border-2 border-gray-300 bg-white hover:border-blue-300 hover:bg-blue-50/50 rounded-lg cursor-pointer transition-all duration-200">
                                     <input type="radio" name="editDiscountType" value="fixed"
-                                        defaultChecked={voucher.discount.includes('₱')}
+                                        defaultChecked={voucher.rawDiscountType === 'fixed'}
                                         className="w-5 h-5 text-blue-600 cursor-pointer" />
                                     <div>
                                         <div className="font-semibold text-gray-900">Fixed Amount</div>
@@ -77,10 +77,10 @@ export default function EditVoucherModal({ voucher, onClose, onSubmit }: Props) 
                             <label className="block text-sm font-bold text-gray-900 mb-2">Discount Value <span className="text-red-500">*</span></label>
                             <div className="relative">
                                 <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 font-semibold">
-                                    {voucher.discount.includes('%') ? '%' : '₱'}
+                                    {voucher.rawDiscountType === 'percentage' ? '%' : '₱'}
                                 </span>
                                 <input type="number" name="editDiscountValue"
-                                    defaultValue={voucher.discount.replace(/[^0-9]/g, '')}
+                                    defaultValue={voucher.rawDiscountValue}
                                     placeholder="20"
                                     className="w-full pl-10 pr-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 text-gray-900 placeholder-gray-400"
                                     min="0" required />
@@ -96,12 +96,12 @@ export default function EditVoucherModal({ voucher, onClose, onSubmit }: Props) 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
                                     <label className="block text-xs font-semibold text-gray-700 mb-2">Starts On</label>
-                                    <input type="date" name="editStartsOn"
+                                    <input type="date" name="editStartsOn" defaultValue={voucher.rawValidFrom}
                                         className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 text-gray-900 cursor-pointer" required />
                                 </div>
                                 <div>
                                     <label className="block text-xs font-semibold text-gray-700 mb-2">Ends On</label>
-                                    <input type="date" name="editEndsOn"
+                                    <input type="date" name="editEndsOn" defaultValue={voucher.rawValidUntil}
                                         className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 text-gray-900 cursor-pointer" required />
                                 </div>
                             </div>

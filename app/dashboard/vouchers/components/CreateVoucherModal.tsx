@@ -89,29 +89,6 @@ export default function CreateVoucherModal({ isOpen, onClose, formData, setFormD
                         </div>
                     </div>
 
-                    {/* Requirements */}
-                    <div className="bg-gradient-to-br from-amber-50 to-orange-50 rounded-xl p-5 border border-amber-100">
-                        <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2"><span className="text-xl">⚙️</span> Requirements & Restrictions</h3>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label className="block text-sm font-bold text-gray-900 mb-2">⏱️ Minimum Rental Duration</label>
-                                <select value={formData.minRentalDuration}
-                                    onChange={(e) => setFormData({ ...formData, minRentalDuration: e.target.value })}
-                                    className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 text-gray-900 bg-white cursor-pointer">
-                                    {['1 day','2 days','3 days','5 days','1 week','2 weeks'].map(v => <option key={v} value={v}>{v}</option>)}
-                                </select>
-                            </div>
-                            <div>
-                                <label className="block text-sm font-bold text-gray-900 mb-2">🚗 Specific Car Type</label>
-                                <select value={formData.carType}
-                                    onChange={(e) => setFormData({ ...formData, carType: e.target.value })}
-                                    className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 text-gray-900 bg-white cursor-pointer">
-                                    {['All Types','Sedan','SUV','Van','Pickup','Hatchback'].map(v => <option key={v} value={v}>{v}</option>)}
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-
                     {/* Validity */}
                     <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl p-5 border border-purple-100">
                         <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2"><span className="text-xl">📅</span> Validity & Usage Limits</h3>

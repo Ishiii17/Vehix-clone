@@ -5,9 +5,10 @@ interface Props {
     onClose: () => void;
     onEdit: (voucher: Voucher) => void;
     onToggle: (voucher: Voucher, action: 'activate' | 'disable') => void;
+    onDelete: (voucher: Voucher) => void;
 }
 
-export default function ViewVoucherModal({ voucher, onClose, onEdit, onToggle }: Props) {
+export default function ViewVoucherModal({ voucher, onClose, onEdit, onToggle, onDelete }: Props) {
     if (!voucher) return null;
 
     return (
@@ -93,8 +94,12 @@ export default function ViewVoucherModal({ voucher, onClose, onEdit, onToggle }:
                         }`}>
                         {voucher.status === 'Disabled' ? 'Activate' : 'Disable'}
                     </button>
+                    <button onClick={() => onDelete(voucher)}
+                        className="px-4 py-2 bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-semibold rounded-lg transition-all duration-200 shadow-md hover:shadow-lg hover:scale-105 cursor-pointer text-sm">
+                        Delete
+                    </button>
                     <button onClick={onClose}
-                        className="ml-auto px-4 py-2 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white font-semibold rounded-lg transition-all duration-200 shadow-md hover:shadow-lg hover:scale-105 cursor-pointer text-sm">
+                        className="ml-auto px-4 py-2 border-2 border-gray-300 text-gray-700 font-semibold rounded-lg hover:bg-white hover:border-gray-400 transition-all duration-200 cursor-pointer text-sm">
                         Close
                     </button>
                 </div>

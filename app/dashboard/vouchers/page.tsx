@@ -25,8 +25,9 @@ export default function VouchersPage() {
     const [confirmationModal, setConfirmationModal] = useState<{ voucher: Voucher; action: 'activate' | 'disable' } | null>(null);
     const [formData, setFormData] = useState<CreateVoucherForm>({
         promoCode: '', discountType: 'percentage', discountValue: '',
-        minRentalDuration: '3 days', carType: 'Sedan', startsOn: '', endsOn: '', maxUses: '',
+        startsOn: '', endsOn: '', maxUses: '',
     });
+    const [deleteModal, setDeleteModal] = useState<Voucher | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [vouchers, setVouchers] = useState<Voucher[]>([]);
     const [saveError, setSaveError] = useState('');
@@ -66,6 +67,10 @@ export default function VouchersPage() {
                 used: v.times_used ?? 0,
                 status: mapStatus(v.status ?? ''),
                 redemptionHistory: [],
+                rawValidFrom: v.valid_from ?? '',
+                rawValidUntil: v.valid_until ?? '',
+                rawDiscountType: v.discount_type as 'percentage' | 'fixed',
+                rawDiscountValue: Number(v.discount_value),
             })));
         }
         setIsLoading(false);
@@ -109,7 +114,7 @@ export default function VouchersPage() {
             if (error) { console.error('Create voucher error:', error); setSaveError(error.message); return; }
             logActivity({ activity: `Created voucher ${formData.promoCode.trim().toUpperCase()}`, category: 'payment', severity: 'info', status: 'success' });
             setIsModalOpen(false);
-            setFormData({ promoCode: '', discountType: 'percentage', discountValue: '', minRentalDuration: '3 days', carType: 'Sedan', startsOn: '', endsOn: '', maxUses: '' });
+            setFormData({ promoCode: '', discountType: 'percentage', discountValue: '', startsOn: '', endsOn: '', maxUses: '' });
             fetchVouchers();
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : 'Unexpected error';
@@ -130,6 +135,7 @@ export default function VouchersPage() {
             valid_from: fd.get('editStartsOn') as string,
             valid_until: fd.get('editEndsOn') as string,
             max_uses: Number(fd.get('editMaxUses')),
+            updated_at: new Date().toISOString(),
         }).eq('voucher_id', editVoucherModal.id);
         if (error) { console.error('Edit voucher error:', error.message); return; }
         logActivity({ activity: `Updated voucher ${editVoucherModal.code}`, category: 'payment', severity: 'info', status: 'success' });
@@ -161,10 +167,20 @@ export default function VouchersPage() {
     async function handleToggleVoucher() {
         if (!confirmationModal) return;
         const newStatus = confirmationModal.action === 'activate' ? 'active' : 'disabled';
-        const { error } = await supabase.from('vouchers').update({ status: newStatus }).eq('voucher_id', confirmationModal.voucher.id);
+        const { error } = await supabase.from('vouchers').update({ status: newStatus, updated_at: new Date().toISOString() }).eq('voucher_id', confirmationModal.voucher.id);
         if (error) { console.error('Toggle voucher error:', error.message); return; }
         logActivity({ activity: `${confirmationModal.action === 'activate' ? 'Activated' : 'Disabled'} voucher ${confirmationModal.voucher.code}`, category: 'payment', severity: 'info', status: 'success' });
         setConfirmationModal(null);
+        setViewVoucherModal(null);
+        fetchVouchers();
+    }
+
+    async function handleDeleteVoucher() {
+        if (!deleteModal) return;
+        const { error } = await supabase.from('vouchers').delete().eq('voucher_id', deleteModal.id);
+        if (error) { console.error('Delete voucher error:', error.message); return; }
+        logActivity({ activity: `Deleted voucher ${deleteModal.code}`, category: 'payment', severity: 'warning', status: 'success' });
+        setDeleteModal(null);
         setViewVoucherModal(null);
         fetchVouchers();
     }
@@ -302,6 +318,7 @@ export default function VouchersPage() {
                 onClose={() => setViewVoucherModal(null)}
                 onEdit={(v) => setEditVoucherModal(v)}
                 onToggle={(v, action) => setConfirmationModal({ voucher: v, action })}
+                onDelete={(v) => setDeleteModal(v)}
             />
             <EditVoucherModal
                 voucher={editVoucherModal}
@@ -356,6 +373,44 @@ export default function VouchersPage() {
                                         : 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white'
                                 }`}>
                                 {confirmationModal.action === 'activate' ? 'Activate' : 'Disable'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Delete Confirmation Modal */}
+            {deleteModal && (
+                <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4 animate-fade-in"
+                    onClick={() => setDeleteModal(null)}>
+                    <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full animate-fade-in-up overflow-hidden"
+                        onClick={(e) => e.stopPropagation()}>
+                        <div className="px-6 py-5 flex items-center gap-4 bg-gradient-to-r from-red-500 to-red-600">
+                            <div className="bg-white/20 p-3 rounded-full">
+                                <span className="text-3xl">🗑️</span>
+                            </div>
+                            <div>
+                                <h2 className="text-2xl font-bold text-white">Delete Voucher</h2>
+                                <p className="text-white/90 text-sm">This action cannot be undone</p>
+                            </div>
+                        </div>
+                        <div className="px-6 py-6">
+                            <p className="text-gray-700 text-base mb-4">
+                                Are you sure you want to permanently delete the promo code{' '}
+                                <span className="font-mono font-bold bg-gray-100 px-2 py-1 rounded">{deleteModal.code}</span>?
+                            </p>
+                            <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded">
+                                <p className="text-sm text-red-800"><span className="font-semibold">Warning:</span> This will permanently remove the voucher and cannot be reversed. Existing bookings that used this voucher will not be affected.</p>
+                            </div>
+                        </div>
+                        <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex gap-3">
+                            <button onClick={() => setDeleteModal(null)}
+                                className="flex-1 px-4 py-2 border-2 border-gray-300 text-gray-700 font-semibold rounded-lg hover:bg-white hover:border-gray-400 transition-all duration-200 cursor-pointer text-sm">
+                                Cancel
+                            </button>
+                            <button onClick={handleDeleteVoucher}
+                                className="flex-1 px-4 py-2 bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-semibold rounded-lg transition-all duration-200 shadow-md hover:shadow-lg hover:scale-105 cursor-pointer text-sm">
+                                Delete Permanently
                             </button>
                         </div>
                     </div>

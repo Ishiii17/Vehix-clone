@@ -15,14 +15,17 @@ export interface Voucher {
     used: number;
     status: 'Active' | 'Expired' | 'Disabled';
     redemptionHistory?: RedemptionHistory[];
+    // Raw DB values for edit form pre-filling
+    rawValidFrom: string;
+    rawValidUntil: string;
+    rawDiscountType: 'percentage' | 'fixed';
+    rawDiscountValue: number;
 }
 
 export interface CreateVoucherForm {
     promoCode: string;
     discountType: 'percentage' | 'fixed';
     discountValue: string;
-    minRentalDuration: string;
-    carType: string;
     startsOn: string;
     endsOn: string;
     maxUses: string;
